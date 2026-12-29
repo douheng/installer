@@ -1,0 +1,134 @@
+# Modified by PanShu contributors in 2026.
+---
+
+- name: Kubefed | Getting kubefed installation files
+  copy:
+    src: "{{ item }}"
+    dest: "{{ kubesphere_dir }}/"
+  loop:
+    - "kubefed"
+
+- debug:
+    msg: Current Kubernetes version is {{ kubernetes_version }}
+
+- name: Select bundled kubectl from the server minor version
+  include_tasks: "{{ role_path }}/../download/tasks/select-kubectl.yml"
+
+
+- name: Kubefed | Creating manifests
+  template:
+    src: "{{ item.file }}.j2"
+    dest: "{{ kubesphere_dir }}/{{ item.path }}/{{ item.file }}"
+  with_items:
+    - { path: kubefed, file: custom-values-kubefed.yaml }
+    - { path: kubefed, file: tower.yaml }
+
+- name: Kubefed | Inspect namespace ownership before setup
+  command: >-
+    {{ bin_dir }}/kubectl get namespace kube-federation-system
+    -o jsonpath='{.metadata.labels.kubesphere\.io/workspace}'
+  register: federation_owner
+  changed_when: false
+  failed_when: federation_owner.rc != 0 or federation_owner.stdout not in ['', 'system-workspace']
+
+- block:
+    - name: Tower | Installing tower
+      shell: >
+        {{ bin_dir }}/kubectl -n douheng-system apply -f {{ kubesphere_dir }}/kubefed/tower.yaml
+      register: tower_result
+      until: tower_result.rc == 0
+      retries: 3
+      delay: 5
+
+    - name: Kubefed | Upgrade crd manually #see https://helm.sh/docs/chart_best_practices/custom_resource_definitions/
+      shell: >
+        {{ bin_dir }}/kubectl apply -f {{ kubesphere_dir }}/kubefed/kubefed/charts/controllermanager/crds/
+      register: core_crds
+      until: core_crds.rc == 0
+      retries: 3
+      delay: 5
+
+    - name: Kubefed | Wait for core discovery
+      command: >-
+        {{ bin_dir }}/kubectl wait --for=condition=Established --timeout=120s
+        crd/kubefedconfigs.core.kubefed.io crd/kubefedclusters.core.kubefed.io
+        crd/federatedtypeconfigs.core.kubefed.io
+
+    - name: Kubefed | Initing kube-federation-system
+      shell: >
+        {{ bin_dir }}/helm upgrade --install kubefed {{ kubesphere_dir }}/kubefed/kubefed
+        -f {{ kubesphere_dir }}/kubefed/custom-values-kubefed.yaml
+        --namespace kube-federation-system --wait --timeout 1800s
+      register: kubefed_result
+      until: kubefed_result is succeeded
+      retries: 3
+      delay: 15
+
+    - name: Kubfed | Labeling kube-federation-system namespace
+      shell: >
+        {{ bin_dir }}/kubectl label namespace kube-federation-system kubesphere.io/workspace=system-workspace --overwrite
+
+
+- name: KubeSphere | Checking kubefed-admission-webhook status
+  wait_for:
+    host: "kubefed-admission-webhook.kube-federation-system.svc"
+    port: 443
+    delay: 5
+    timeout: 1800
+
+
+- name: Kubefed | Verify admission TLS with a non-persistent config update
+  command: >-
+    {{ bin_dir }}/kubectl -n kube-federation-system patch kubefedconfig kubefed
+    --dry-run=server --type=merge -p '{"spec":{}}'
+  changed_when: false
+  register: federation_admission
+  until: federation_admission.rc == 0
+  retries: 12
+  delay: 5
+
+- name: Kubefed | Creating MultiCluster crds
+  shell: "{{ bin_dir }}/kubectl apply -f {{ item }} -n kube-federation-system"
+  register: federation_types
+  until: federation_types.rc == 0
+  retries: 5
+  delay: 5
+  with_fileglob:
+    - "{{ kubesphere_dir }}/kubefed/federatedcrds/*"
+
+- name: Kubefed | Wait for extension APIs
+  command: >-
+    {{ bin_dir }}/kubectl wait --for=condition=Established --timeout=180s
+    crd/federatedusers.types.kubefed.io crd/federatedglobalroles.types.kubefed.io
+    crd/federatednotificationmanagers.types.kubefed.io
+  register: federation_apis
+  until: federation_apis.rc == 0
+  retries: 6
+  delay: 5
+
+- import_tasks: notification-manager.yaml
+
+- name: Kubefed | Require a healthy host before marking enabled
+  shell: |
+    set -e
+    host=$({{ bin_dir }}/kubectl get clusters.cluster.kubesphere.io -l cluster-role.kubesphere.io/host -o jsonpath='{.items[0].metadata.name}')
+    test -n "$host"
+    {{ bin_dir }}/kubectl -n kube-federation-system wait --for=condition=Ready --timeout=60s "kubefedclusters.core.kubefed.io/$host"
+    {{ bin_dir }}/kubectl wait --for=condition=Ready --timeout=60s "clusters.cluster.kubesphere.io/$host"
+  changed_when: false
+  register: host_ready
+  until: host_ready.rc == 0
+  retries: 10
+  delay: 10
+
+- name: Kubefed | Importing multicluster status
+  shell: >
+    {{ bin_dir }}/kubectl patch cc ks-installer
+    --type merge
+    -p '{"status": {"multicluster": {"status": "enabled", "enabledTime": "{{ lookup('pipe','date  +%Y-%m-%dT%H:%M:%S%Z') }}"}}}'
+    -n douheng-system
+  register: cc_result
+  failed_when: "(cc_result.stderr | length > 0) and 'Warning' not in cc_result.stderr"
+  until: cc_result is succeeded
+  retries: 5
+  delay: 3

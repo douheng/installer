@@ -1,0 +1,35 @@
+---
+- name: Monitoring | Read current storage for {{ item.workload }}
+  command: >-
+    {{ bin_dir }}/kubectl -n kubesphere-monitoring-system get {{ item.resource }}
+    -o jsonpath={.spec.storage}
+  register: current_storage
+  changed_when: false
+
+- name: Monitoring | Add missing volume template to {{ item.workload }}
+  command:
+    argv:
+      - "{{ bin_dir }}/kubectl"
+      - -n
+      - kubesphere-monitoring-system
+      - patch
+      - "{{ item.resource }}"
+      - --type=merge
+      - -p
+      - "{{ {'spec': {'storage': rendered.spec.storage}} | to_json }}"
+  vars:
+    rendered: "{{ lookup('file', kubesphere_dir ~ '/prometheus/' ~ item.manifest) | from_yaml }}"
+  when: current_storage.stdout in ['', '{}']
+
+- name: Monitoring | Wait for {{ item.workload }} storage and readiness
+  shell: |
+    set -e
+    {% if current_storage.stdout in ['', '{}'] or 'volumeClaimTemplate' in current_storage.stdout %}
+    {{ bin_dir }}/kubectl -n kubesphere-monitoring-system get statefulset/{{ item.workload }} -o jsonpath='{.spec.volumeClaimTemplates[0].metadata.name}' | grep -q .
+    {% endif %}
+    {{ bin_dir }}/kubectl -n kubesphere-monitoring-system rollout status statefulset/{{ item.workload }} --timeout=30s
+  register: storage_rollout
+  changed_when: false
+  until: storage_rollout is succeeded
+  retries: 12
+  delay: 5

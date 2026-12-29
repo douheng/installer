@@ -1,0 +1,79 @@
+# Modified by PanShu contributors in 2026.
+---
+- import_tasks: cleanup.yaml
+
+- import_tasks: generate_manifests.yaml
+
+- import_tasks: prometheus-operator.yaml
+  when:
+    - "status.monitoring is not defined or status.monitoring.status is not defined or status.monitoring.status != 'enabled'"
+
+- import_tasks: node-exporter.yaml
+  when:
+    - "status.monitoring is not defined or status.monitoring.status is not defined or status.monitoring.status != 'enabled'"
+
+- import_tasks: kube-state-metrics.yaml
+  when:
+    - "status.monitoring is not defined or status.monitoring.status is not defined or status.monitoring.status != 'enabled'"
+
+- import_tasks: grafana.yaml
+  when:
+    - monitoring.grafana is defined
+    - monitoring.grafana.enabled is defined
+    - monitoring.grafana.enabled == true
+
+- import_tasks: prometheus.yaml
+  when:
+    - "status.monitoring is not defined or status.monitoring.status is not defined or status.monitoring.status != 'enabled'"
+
+- import_tasks: etcd.yaml
+
+- import_tasks: k8s-monitor.yaml
+  when:
+    - "status.monitoring is not defined or status.monitoring.status is not defined or status.monitoring.status != 'enabled'"
+
+- import_tasks: ks-core-monitor.yaml
+  when:
+    - "status.monitoring is not defined or status.monitoring.status is not defined or status.monitoring.status != 'enabled'"
+
+- import_tasks: alertmanager.yaml
+  when:
+    - "status.monitoring is not defined or status.monitoring.status is not defined or status.monitoring.status != 'enabled'"
+
+# A previously enabled release also needs the one-time issuer migration.
+- name: Check installed notification certificate marker
+  command: >-
+    {{ bin_dir }}/kubectl -n kubesphere-monitoring-system get secret
+    notification-manager-webhook-server-cert --ignore-not-found
+    -o jsonpath='{.metadata.labels.douheng\.cn/issuer}'
+  register: dh_notification_issuer
+  changed_when: false
+
+- include_tasks: notification-manager.yaml
+  when: >-
+    (status.monitoring.status | default('')) != 'enabled' or
+    dh_notification_issuer.stdout != 'notification-v1'
+
+- import_tasks: gpu-smi.yaml
+
+- name: Monitoring | Waiting for the monitoring workloads
+  shell: |
+    if [ "{{ item }}" = "statefulset/prometheus-k8s" ]; then
+      python3 "{{ role_path }}/files/recover_localpv.py" || exit 1
+    fi
+    {{ bin_dir }}/kubectl -n kubesphere-monitoring-system rollout status {{ item }} --timeout=30s
+  loop:
+    - deployment/prometheus-operator
+    - daemonset/node-exporter
+    - deployment/kube-state-metrics
+    - statefulset/prometheus-k8s
+    - statefulset/alertmanager-main
+  register: monitoring_rollout
+  until: monitoring_rollout is succeeded
+  retries: 12
+  delay: 5
+
+- name: Monitoring | Waiting for Grafana
+  command: "{{ bin_dir }}/kubectl -n kubesphere-monitoring-system rollout status deployment/grafana --timeout=180s"
+  when:
+    - monitoring.grafana.enabled | default(false) | bool

@@ -1,0 +1,102 @@
+# Modified by PanShu contributors in 2026.
+- name: KubeSphere | Init Redis password
+  when: (redis_secret_exist.stdout | default("0")) == "0"
+  no_log: true
+  block:
+    - name: KubeSphere | Generet Random password
+      set_fact:
+        redis_password: "{{ lookup('password', '/dev/null length=32 chars=ascii_letters,digits') }}"
+    - name: KubeSphere | Creating Redis Password Secret
+      command:
+        cmd: "{{ bin_dir }}/kubectl -n douheng-system create -f -"
+        stdin: |
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: redis-secret
+          stringData:
+            auth: {{ redis_password | to_json }}
+      register: secret
+      failed_when: secret.rc != 0 and 'AlreadyExists' not in secret.stderr
+
+- name: KubeSphere | Deploying ha redis
+  block:
+
+    - name: KubeSphere | Getting redis installation files
+      copy:
+        src: "{{ role_path }}/files/redis-ha"
+        dest: "{{ kubesphere_dir }}/"
+        remote_src: true
+        mode: preserve
+
+
+    - name: KubeSphere | Creating manifests
+      template:
+        src: "{{ item.file }}.j2"
+        dest: "{{ kubesphere_dir }}/{{ item.file }}"
+      with_items:
+        - { name: custom-values-redis, file: custom-values-redis.yaml }
+
+
+    - name: KubeSphere | Checking old redis status
+      shell: >
+        {{ bin_dir }}/kubectl get pod -n douheng-system  -l app=redis,tier=database | wc -l
+      register: old_redis_exist
+
+
+    - name: KubeSphere | Deleting and backup old redis svc
+      shell: >
+        {{ bin_dir }}/kubectl get svc -n douheng-system redis -o yaml > {{ kubesphere_dir }}/redis-svc-backup.yaml
+        &&
+        {{ bin_dir }}/kubectl delete svc -n douheng-system redis
+      when:
+        - old_redis_exist.stdout != "0"
+
+
+    - name: KubeSphere | Deploying redis
+      shell: >
+        {{ bin_dir }}/helm upgrade --install ks-redis
+        {{ kubesphere_dir }}/redis-ha
+        -f {{ kubesphere_dir }}/custom-values-redis.yaml
+        --set fullnameOverride=redis-ha
+        --namespace douheng-system
+
+
+#    - name: KubeSphere | Getting redis PodIp
+#      shell: >
+#        {{ bin_dir }}/kubectl get pod
+#        -n douheng-system
+#        -l  app=redis,tier=database
+#        -ojsonpath='{.items[0].status.podIP}'
+#      register: redis_podIp
+#      when:
+#        - old_redis_exist.stdout != "0"
+#
+#
+#    - import_tasks: redis-migration.yaml
+#      when:
+#        - old_redis_exist.stdout != "0"
+
+  when:
+    - common.redis.enableHA is defined and common.redis.enableHA
+
+
+- name: KubeSphere | Deploying redis
+  shell: >
+    {{ bin_dir }}/kubectl -n douheng-system apply -f {{ kubesphere_dir }}/common/{{ item }}
+  loop:
+    - "redis.yaml"
+  when:
+    - (common.redis.enableHA is defined and not common.redis.enableHA) or (common.redis.enableHA is not defined)
+
+
+- name: KubeSphere | Importing redis status
+  shell: >
+    {{ bin_dir }}/kubectl patch cc ks-installer
+    --type merge
+    -p '{"status": {"redis": {"status": "enabled", "enabledTime": "{{ lookup('pipe','date  +%Y-%m-%dT%H:%M:%S%Z') }}"}}}'
+    -n douheng-system
+  register: cc_result
+  until: cc_result is succeeded
+  retries: 5
+  delay: 3

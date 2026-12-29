@@ -1,0 +1,12 @@
+# Modified by PanShu contributors in 2026.
+---
+- name: Monitoring | Installing Prometheus
+  shell: "{{ bin_dir }}/kubectl apply -f {{ kubesphere_dir }}/prometheus/{{ item }}"
+  loop:
+    - "prometheus"
+    - "prometheus"
+  register: prom_result
+  failed_when: "prom_result.rc != 0 and 'spec.clusterIP' not in prom_result.stderr"
+  until: prom_result is succeeded
+  retries: 5
+  delay: 3

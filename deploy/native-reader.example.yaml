@@ -1,0 +1,63 @@
+# Optional, apply only on a target cluster when a dedicated identity is needed.
+# No controller, platform CRDs or workload write permission.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: douheng-native-reader
+  namespace: default
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: douheng-native-reader
+rules:
+- apiGroups: [""]
+  resources: ["namespaces"]
+  resourceNames: ["kube-system"]
+  verbs: ["get"]
+- apiGroups: [""]
+  resources: ["nodes"]
+  verbs: ["list"]
+- nonResourceURLs: ["/version", "/version/", "/apis/apps/v1", "/apis/metrics.k8s.io/v1beta1", "/apis/storage.k8s.io/v1"]
+  verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: douheng-native-reader
+subjects:
+- kind: ServiceAccount
+  name: douheng-native-reader
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: douheng-native-reader
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: douheng-native-reader
+  namespace: default
+rules:
+- apiGroups: [""]
+  resources: ["pods", "services"]
+  verbs: ["list"]
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: douheng-native-reader
+  namespace: default
+subjects:
+- kind: ServiceAccount
+  name: douheng-native-reader
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: douheng-native-reader

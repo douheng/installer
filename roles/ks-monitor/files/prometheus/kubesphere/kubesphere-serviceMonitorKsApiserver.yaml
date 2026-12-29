@@ -1,0 +1,25 @@
+# Modified by PanShu contributors in 2026.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  labels:
+    app.kubernetes.io/name: ks-apiserver
+    app.kubernetes.io/part-of: kube-prometheus
+    app.kubernetes.io/vendor: kubesphere
+  name: ks-apiserver
+  namespace: kubesphere-monitoring-system
+spec:
+  jobLabel: app
+  endpoints:
+  - interval: 1m
+    path: /kapis/metrics
+    relabelings:
+    - action: labeldrop
+      regex: (endpoint)
+    targetPort: 9090
+  namespaceSelector:
+    matchNames:
+    - douheng-system
+  selector:
+    matchLabels:
+      douheng.cn/service-name: dh-apiserver

@@ -1,0 +1,13 @@
+{{- if and .Values.computeEnabled .Values.computePriorities (semverCompare ">=1.24-0" .Capabilities.KubeVersion.Version) }}
+{{- range $name, $value := dict "high" 1000 "low" -1000 }}
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: douheng-compute-{{ $name }}
+value: {{ $value }}
+preemptionPolicy: Never
+globalDefault: false
+description: "DouHeng non-preempting compute priority {{ $name }}"
+{{- end }}
+{{- end }}

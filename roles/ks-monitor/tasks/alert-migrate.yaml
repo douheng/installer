@@ -1,0 +1,11 @@
+# Modified by PanShu contributors in 2026.
+- name: Alerting | Getting alert migrate files
+  copy:
+    src: "{{ role_path }}/files/alert-migrate"
+    dest: "{{ kubesphere_dir }}/"
+    remote_src: true
+    mode: preserve
+
+- name: Alerting | Migrating alert rules
+  shell: >
+    /bin/bash {{ kubesphere_dir }}/alert-migrate/migrate-alertrules.sh

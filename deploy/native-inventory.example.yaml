@@ -1,0 +1,62 @@
+# Optional read access for the native workspace. Apply after native-reader.example.yaml.
+# No Secret access, exec, logs or write permissions. ConfigMap list is sensitive.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: douheng-native-inventory
+rules:
+- apiGroups: [""]
+  resources: ["namespaces", "persistentvolumes"]
+  verbs: ["list"]
+- apiGroups: ["storage.k8s.io"]
+  resources: ["storageclasses"]
+  verbs: ["list"]
+- apiGroups: ["apiextensions.k8s.io"]
+  resources: ["customresourcedefinitions"]
+  verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: douheng-native-inventory
+subjects:
+- kind: ServiceAccount
+  name: douheng-native-reader
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: douheng-native-inventory
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: douheng-native-inventory
+  namespace: default
+rules:
+- apiGroups: [""]
+  resources: ["events", "persistentvolumeclaims", "configmaps"]
+  verbs: ["list"]
+- apiGroups: ["apps"]
+  resources: ["daemonsets", "statefulsets"]
+  verbs: ["list"]
+- apiGroups: ["batch"]
+  resources: ["jobs", "cronjobs"]
+  verbs: ["list"]
+- apiGroups: ["networking.k8s.io"]
+  resources: ["ingresses", "networkpolicies"]
+  verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: douheng-native-inventory
+  namespace: default
+subjects:
+- kind: ServiceAccount
+  name: douheng-native-reader
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: douheng-native-inventory

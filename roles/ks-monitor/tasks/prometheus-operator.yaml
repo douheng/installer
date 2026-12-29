@@ -1,0 +1,62 @@
+# Modified by PanShu contributors in 2026.
+---
+- name: Monitoring | Initing prometheus-operator (crds)
+  # Vendored CRDs match the Operator version in roles/download/defaults/main.yml.
+  # Their schemas exceed the client-side apply annotation limit.
+  command: "{{ bin_dir }}/kubectl apply --server-side --force-conflicts -f {{ item }}"
+  loop: '{{ query("fileglob", kubesphere_dir ~ "/prometheus/prometheus-operator/*CustomResourceDefinition.yaml") }}'
+  register: prom_result
+  failed_when: "prom_result.rc != 0 and 'spec.clusterIP' not in prom_result.stderr"
+  until: prom_result is succeeded
+  retries: 5
+  delay: 3
+
+- name: Monitoring | Waiting for Prometheus Operator CRDs
+  command: "{{ bin_dir }}/kubectl wait --for=condition=Established --timeout=90s -f {{ item }}"
+  loop: '{{ query("fileglob", kubesphere_dir ~ "/prometheus/prometheus-operator/*CustomResourceDefinition.yaml") }}'
+
+- name: Monitoring | Apply Operator identity and permissions before its first startup
+  command: "{{ bin_dir }}/kubectl apply -f {{ kubesphere_dir }}/prometheus/prometheus-operator/prometheus-operator-{{ item }}.yaml"
+  loop:
+    - serviceAccount
+    - clusterRole
+    - clusterRoleBinding
+  register: operator_rbac
+  until: operator_rbac is succeeded
+  retries: 5
+  delay: 3
+
+- name: Monitoring | Wait for effective Operator access
+  command:
+    cmd: "{{ bin_dir }}/kubectl create -f - -o jsonpath='{.status.allowed}'"
+    stdin: |
+      apiVersion: authorization.k8s.io/v1
+      kind: SubjectAccessReview
+      spec:
+        user: system:serviceaccount:kubesphere-monitoring-system:prometheus-operator
+        resourceAttributes:
+          group: "{{ item.group }}"
+          verb: "{{ item.verb }}"
+          resource: "{{ item.resource }}"
+  loop:
+    - { group: "", verb: list, resource: nodes }
+    - { group: monitoring.coreos.com, verb: watch, resource: prometheuses }
+    - { group: monitoring.coreos.com, verb: watch, resource: alertmanagers }
+    - { group: monitoring.coreos.com, verb: watch, resource: thanosrulers }
+    - { group: apps, verb: create, resource: statefulsets }
+  changed_when: false
+  register: operator_access
+  until: operator_access.rc == 0 and operator_access.stdout == 'true'
+  retries: 12
+  delay: 3
+
+- name: Monitoring | Initing prometheus-operator (resources)
+  # Client-side apply may fail because of large crds, so do server-side apply as a complement
+  # Refer to https://github.com/prometheus-operator/prometheus-operator/pull/4349 and https://github.com/kubernetes/kubernetes/issues/82292
+  shell: "{{ bin_dir }}/kubectl apply -f {{ item }} --force || {{ bin_dir }}/kubectl apply -f {{ item }} --force-conflicts --server-side"
+  loop: '{{ query("fileglob", kubesphere_dir ~ "/prometheus/prometheus-operator/*.yaml") | reject("search", "(CustomResourceDefinition|-serviceAccount|-clusterRole|-clusterRoleBinding)[.]yaml$") | sort }}'
+  register: prom_result
+  failed_when: "prom_result.rc != 0 and 'spec.clusterIP' not in prom_result.stderr"
+  until: prom_result is succeeded
+  retries: 5
+  delay: 3

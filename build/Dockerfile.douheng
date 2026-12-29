@@ -1,0 +1,47 @@
+# Latest upstream operator binary with a fresh OS and Ansible runtime.
+ARG OPERATOR_IMAGE=ghcr.io/flant/shell-operator:latest
+ARG RUNTIME_IMAGE=alpine:latest
+FROM ${OPERATOR_IMAGE} AS operator
+FROM ${RUNTIME_IMAGE}
+RUN apk add --no-cache bash curl jq yq openssl ca-certificates tzdata \
+      python3 ansible-core helm && \
+    apk add --no-cache --virtual .pip-build-deps py3-pip && \
+    python3 -m venv --without-pip --system-site-packages /opt/installer-venv && \
+    python3 -m pip --python /opt/installer-venv install --no-cache-dir --no-compile ansible-runner kubernetes && \
+    apk del .pip-build-deps && \
+    find /usr/lib/python3.14 /opt/installer-venv -type d -name __pycache__ -exec rm -rf {} + && \
+    adduser -D -g kubesphere -u 1002 kubesphere && \
+    mkdir -p /hooks/kubesphere /kubesphere/installer/roles /kubesphere/results/env /kubesphere/playbooks /kubesphere/config && \
+    install -d -o kubesphere -g kubesphere /var/run/shell-operator && \
+    ln -s /usr/bin/helm /usr/local/bin/helm
+COPY --from=operator /shell-operator /shell-operator
+COPY --from=operator /bin/kubectl /usr/local/bin/kubectl
+COPY --from=operator /shell_lib.sh /shell_lib.sh
+COPY --from=operator /frameworks /frameworks
+COPY --chown=kubesphere:kubesphere controller/ /hooks/kubesphere/
+COPY --chown=kubesphere:kubesphere roles/ /kubesphere/installer/roles/
+COPY --chown=kubesphere:kubesphere env/ /kubesphere/results/env/
+COPY --chown=kubesphere:kubesphere playbooks/ /kubesphere/playbooks/
+COPY LICENSE /LICENSE
+COPY LICENSES/ /usr/share/doc/douheng/LICENSES/
+COPY third-party/ /usr/share/doc/douheng/third-party/
+COPY RELEASE.md LICENSING.md COMMERCIAL.md LICENSE NOTICE COPYRIGHT SUPPLEMENT.md TRADEMARK.md MODIFICATIONS.md THIRD_PARTY_NOTICES.md /usr/share/doc/douheng/
+COPY build/dh-installer-copy-compat.pth /tmp/dh-installer-copy-compat.pth
+RUN install -m 0644 /tmp/dh-installer-copy-compat.pth "$(/usr/bin/python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/" && \
+    rm /tmp/dh-installer-copy-compat.pth && \
+    sed -i 's/\r$//' /hooks/kubesphere/* && \
+    find /kubesphere/installer/roles -type f -name '*.sh' -exec sed -i 's/\r$//' {} + && \
+    chmod +x /hooks/kubesphere/* && \
+    chown kubesphere:kubesphere /hooks /hooks/kubesphere /kubesphere \
+      /kubesphere/config /kubesphere/installer /kubesphere/installer/roles \
+      /kubesphere/results /kubesphere/results/env /kubesphere/playbooks
+ENV PATH="/opt/installer-venv/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    SHELL_OPERATOR_HOOKS_DIR=/hooks \
+    ANSIBLE_ROLES_PATH=/kubesphere/installer/roles
+WORKDIR /kubesphere
+USER kubesphere
+LABEL org.opencontainers.image.title="DouHeng installer" \
+      org.opencontainers.image.version="1.8.0"
+ENTRYPOINT ["/shell-operator"]
+CMD ["start"]

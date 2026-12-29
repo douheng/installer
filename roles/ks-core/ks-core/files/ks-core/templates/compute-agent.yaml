@@ -1,0 +1,131 @@
+{{- if and .Values.computeEnabled .Values.computeAgentImage }}
+{{- $mode := default "auto" .Values.computeVendor }}
+{{- if not (has $mode (list "auto" "mixed" "nvidia" "ascend")) }}
+  {{- fail "computeVendor must be auto, mixed, nvidia or ascend" }}
+{{- end }}
+{{- $nodes := (lookup "v1" "Node" "" "").items | default list }}
+{{- $classes := (lookup "node.k8s.io/v1" "RuntimeClass" "" "").items | default list }}
+{{- $targets := dict "nvidia" list "ascend" list }}
+{{- range $node := $nodes }}
+  {{- $labels := $node.metadata.labels | default dict }}
+  {{- $capacity := ($node.status | default dict).capacity | default dict }}
+  {{- if eq (index $labels "kubernetes.io/os") "linux" }}
+    {{- if and (eq (index $labels "node.kubernetes.io/npu.chip.name") "Ascend950DT") (eq (int (index $capacity "huawei.com/npu")) 8) }}
+      {{- $_ := set $targets "ascend" (append $targets.ascend $node.metadata.name) }}
+    {{- else if and (eq (index $labels "nvidia.com/gpu.present") "true") (gt (int (index $capacity "nvidia.com/gpu")) 0) }}
+      {{- $_ := set $targets "nvidia" (append $targets.nvidia $node.metadata.name) }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- $available := dict }}
+{{- range $class := $classes }}
+  {{- $_ := set $available $class.metadata.name true }}
+{{- end }}
+{{- range $vendor, $names := $targets }}
+{{- $runtime := hasKey $available $vendor }}
+{{- $defaultNvidia := and (eq $mode "nvidia") (eq $vendor "nvidia") }}
+{{- if and $names (or $runtime $defaultNvidia) (not (and (eq $vendor "ascend") (eq (default "auto" $.Values.computeNPUSource) "exporter"))) (or (eq $mode "auto") (eq $mode "mixed") (eq $vendor $mode)) }}
+{{- $ascend := eq $vendor "ascend" }}
+{{- $name := ternary "dh-compute-agent-ascend" "dh-compute-agent" $ascend }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+    spec:
+      hostPID: true
+      automountServiceAccountToken: false
+      {{- if $runtime }}
+      runtimeClassName: {{ $vendor }}
+      {{- end }}
+      nodeSelector:
+        {{- if $ascend }}
+        node.kubernetes.io/npu.chip.name: Ascend950DT
+        {{- else }}
+        nvidia.com/gpu.present: "true"
+        {{- end }}
+        kubernetes.io/os: linux
+      # Limit the rollout to verified nodes, even if other nodes share a label.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              {{- range $node := sortAlpha $names }}
+              - matchFields:
+                  - key: metadata.name
+                    operator: In
+                    values: [{{ $node | quote }}]
+              {{- end }}
+      tolerations:
+        - key: {{ ternary "huawei.com/npu" "nvidia.com/gpu" $ascend }}
+          operator: Exists
+          effect: NoSchedule
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: collector
+          image: {{ $.Values.computeAgentImage | quote }}
+          env:
+            {{- if $ascend }}
+            - name: COMPUTE_VENDOR
+              value: ascend
+            # Ascend runtime injects npu-smi and driver libraries from base.list.
+            - name: ASCEND_VISIBLE_DEVICES
+              value: "0,1,2,3,4,5,6,7"
+            - name: LD_LIBRARY_PATH
+              value: /usr/local/Ascend/driver/lib64/driver:/usr/local/Ascend/driver/lib64/common:/usr/local/dcmi:/opt/urma
+            {{- else }}
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: all
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: utility
+            {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          volumeMounts:
+            {{- if $ascend }}
+            - name: urma
+              mountPath: /opt/urma/liburma.so.0
+              readOnly: true
+            - name: urma-common
+              mountPath: /opt/urma/liburma_common.so.0
+              readOnly: true
+            {{- end }}
+            - name: podresources
+              mountPath: /var/lib/kubelet/pod-resources
+              readOnly: true
+      volumes:
+        {{- if $ascend }}
+        - name: urma
+          hostPath:
+            path: /usr/lib64/liburma.so.0
+            type: File
+        - name: urma-common
+          hostPath:
+            path: /usr/lib64/liburma_common.so.0
+            type: File
+        {{- end }}
+        - name: podresources
+          hostPath:
+            path: /var/lib/kubelet/pod-resources
+            type: Directory
+{{- end }}
+{{- end }}
+{{- end }}

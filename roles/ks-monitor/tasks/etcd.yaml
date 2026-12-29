@@ -1,0 +1,14 @@
+# Modified by PanShu contributors in 2026.
+---
+- name: Monitoring | Installing etcd monitoring
+  shell: "{{ bin_dir }}/kubectl apply -f {{ item }} --force"
+  loop: '{{ query("fileglob", "{{ kubesphere_dir }}/prometheus/etcd/*.yaml") }}'
+  register: etcd_result
+  failed_when: "etcd_result.rc != 0 and 'spec.clusterIP' not in etcd_result.stderr"
+  until: etcd_result is succeeded
+  retries: 5
+  delay: 3
+  when:
+    - etcd.monitoring is defined
+    - etcd.monitoring == true
+    - item.find('secret') == -1 # ignoring the secret yaml

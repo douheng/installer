@@ -1,0 +1,13 @@
+---
+# Enabled components skip the normal manifest apply on installer reruns.
+# Only add storage to previously ephemeral instances. Never resize existing claims.
+- name: Monitoring | Ensure persistent storage for alerting components
+  include_tasks: component-storage.yaml
+  loop:
+    - resource: alertmanager.monitoring.coreos.com/main
+      manifest: alertmanager/alertmanager-alertmanager.yaml
+      workload: alertmanager-main
+    - resource: thanosruler.monitoring.coreos.com/kubesphere
+      manifest: thanos-ruler/thanos-ruler-thanosRuler.yaml
+      workload: thanos-ruler-kubesphere
+  when: item.workload == 'alertmanager-main' or (alerting.enabled | default(false) | bool)

@@ -1,0 +1,7 @@
+# syntax=docker/dockerfile:1
+# Supply the existing DouHeng terminal base to preserve bash and entrypoint.sh.
+ARG TERMINAL_BASE
+FROM ${TERMINAL_BASE}
+ARG KUBECTL_VERSION
+COPY --chmod=0755 kubectl-${KUBECTL_VERSION} /usr/local/bin/kubectl
+RUN kubectl version --client -o json | grep -F "\"v${KUBECTL_VERSION}\""

@@ -1,0 +1,13 @@
+# Modified by PanShu contributors in 2026.
+---
+
+- name: Monitoring | Getting monitoring-dashboard installation files
+  copy:
+    src: "{{ role_path }}/files/monitoring-dashboard"
+    dest: "{{ kubesphere_dir }}/"
+    remote_src: true
+    mode: preserve
+
+- name: Monitoring | Installing monitoring-dashboard
+  shell: >
+    {{ bin_dir }}/kubectl apply -f {{ kubesphere_dir }}/monitoring-dashboard

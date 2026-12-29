@@ -1,0 +1,76 @@
+# Modified by PanShu contributors in 2026.
+---
+- name: KubeSphere | Creating KubeSphere directory
+  file:
+    path: "{{ kubesphere_dir }}"
+    state: directory
+    mode: 0755
+
+
+- name: KubeSphere | Getting installation init files
+  copy:
+    src: "{{ role_path }}/files/jwt-script"
+    dest: "{{ kubesphere_dir }}/"
+    remote_src: true
+    mode: preserve
+
+
+# https://tools.ietf.org/html/rfc7518#section-3.2
+# A key of the same size as the hash output (for instance, 256 bits for"HS256") or larger MUST be used with this algorithm.
+- name: KubeSphere | Creating KubeSphere Secret
+  shell: >
+    dd if=/dev/urandom bs=128 count=1 2>/dev/null | base64 | tr -d "=+/" | tr -d '\n' | dd bs=32 count=1 2>/dev/null
+  register: ks_secret
+  no_log: true
+
+
+- name: KubeSphere | Creating KubeSphere Secret
+  no_log: true
+  set_fact:
+    ks_secret_str: "{{ ks_secret.stdout }}"
+  when:
+    - (authentication | default({})).jwtSecret | default("") == ""
+
+
+- name: KubeSphere | Creating KubeSphere Secret
+  no_log: true
+  set_fact:
+    ks_secret_str: "{{ authentication.jwtSecret }}"
+  when:
+    - authentication is defined and authentication.jwtSecret is defined and authentication.jwtSecret != ""
+
+
+- name: KubeSphere | Enabling Token Script
+  file:
+    path: "{{ kubesphere_dir }}/jwt-script/jwt.sh"
+    mode: 0755
+
+
+- name: KubeSphere | Getting KubeSphere Token
+  shell: >
+    /bin/bash {{ kubesphere_dir }}/jwt-script/jwt.sh  {{ ks_secret_str }} '{"email": "admin@kubesphere.io","username": "admin","token_type": "static_token"}'
+  register: ks_token
+  no_log: true
+
+
+- name: KubeSphere | Checking KubeSphere secrets
+  shell: >
+    {{ bin_dir }}/kubectl get secrets -n douheng-system
+  register: kubesphere_secrets
+
+- name: KubeSphere | Deleting KubeSphere secret
+  shell: >
+    {{ bin_dir }}/kubectl delete secrets -n douheng-system kubesphere-secret
+  when:
+    - kubesphere_secrets.stdout.find("kubesphere-secret") != -1
+    - authentication is defined and authentication.jwtSecret is defined and authentication.jwtSecret != ""
+
+- name: KubeSphere | Creating components token
+  shell: >
+    {{ bin_dir }}/kubectl create secret generic kubesphere-secret
+    --from-literal=token={{ ks_token.stdout }}
+    --from-literal=secret={{ ks_secret_str }}
+    -n douheng-system
+  register: secret_status
+  no_log: true
+  failed_when: "(secret_status.stderr | length > 0) and 'already exists' not in secret_status.stderr"

@@ -1,0 +1,121 @@
+---
+- name: DouHeng | Read current core Services
+  command: "{{ bin_dir }}/kubectl -n douheng-system get svc ks-apiserver ks-console ks-controller-manager --ignore-not-found -o json"
+  register: dou_heng_services
+  changed_when: false
+
+- name: DouHeng | Determine which legacy addresses and port to retain
+  vars:
+    legacy_services: >-
+      {{ (dou_heng_services.stdout | default('{"items": []}', true) | from_json)['items'] }}
+  set_fact:
+    dou_heng_legacy_services: "{{ legacy_services | length > 0 }}"
+    dou_heng_legacy_console_port: >-
+      {{ legacy_services
+      | selectattr('metadata.name', 'equalto', 'ks-console')
+      | map(attribute='spec.ports') | flatten
+      | selectattr('nodePort', 'defined') | list | length > 0 }}
+    dou_heng_legacy_webhook: >-
+      {{ legacy_services
+      | selectattr('metadata.name', 'equalto', 'ks-controller-manager') | list | length > 0 }}
+
+- name: DouHeng | Install current core Services and retain legacy addresses during migration
+  command:
+    argv:
+      - "{{ bin_dir }}/helm"
+      - upgrade
+      - --install
+      - ks-core
+      - "{{ kubesphere_dir }}/ks-core/"
+      - -f
+      - "{{ kubesphere_dir }}/ks-core/custom-values-ks-core.yaml"
+      - --namespace
+      - douheng-system
+      - --set
+      - "serviceMigration.retainLegacy={{ dou_heng_legacy_services | bool | lower }},serviceMigration.legacyConsolePort={{ dou_heng_legacy_console_port | bool | lower }},serviceMigration.legacyWebhook={{ dou_heng_legacy_webhook | bool | lower }},image.pullPolicy={{ 'Always' if dou_heng_legacy_services | bool else ks_image_pull_policy }}"
+
+- name: DouHeng | Wait for the migrated core deployments
+  command: "{{ bin_dir }}/kubectl -n douheng-system rollout status deployment/{{ item }} --timeout=300s"
+  changed_when: false
+  loop:
+    - dh-apiserver
+    - dh-console
+    - dh-controller-manager
+  when: dou_heng_legacy_services | bool
+
+- name: DouHeng | Verify the new webhook DNS name against its CA
+  shell: |
+    set -o pipefail
+    {{ bin_dir }}/kubectl -n douheng-system get secret ks-controller-manager-webhook-cert -o jsonpath='{.data.ca\.crt}' |
+      python3 -c 'import base64, socket, ssl, sys
+    host = "dh-controller-manager.douheng-system.svc"
+    ca = base64.b64decode(sys.stdin.buffer.read()).decode()
+    with socket.create_connection((host, 443), timeout=5) as raw:
+        with ssl.create_default_context(cadata=ca).wrap_socket(raw, server_hostname=host):
+            pass'
+  args:
+    executable: /bin/bash
+  register: dou_heng_webhook_tls
+  changed_when: false
+  until: dou_heng_webhook_tls.rc == 0
+  retries: 12
+  delay: 5
+  when: dou_heng_legacy_webhook | bool
+
+- name: DouHeng | Switch admission to the new Service while keeping legacy DNS addresses
+  command: >-
+    {{ bin_dir }}/helm upgrade ks-core {{ kubesphere_dir }}/ks-core/
+    -f {{ kubesphere_dir }}/ks-core/custom-values-ks-core.yaml --namespace douheng-system
+    --set serviceMigration.retainLegacy=true,serviceMigration.legacyConsolePort={{ dou_heng_legacy_console_port | bool | lower }},image.pullPolicy=Always
+  when: dou_heng_legacy_webhook | bool
+
+- name: DouHeng | Check whether ServiceMonitors are installed
+  command: "{{ bin_dir }}/kubectl get crd servicemonitors.monitoring.coreos.com --ignore-not-found -o name"
+  register: dou_heng_monitor_crd
+  changed_when: false
+
+- name: DouHeng | Find existing core ServiceMonitors
+  command: >-
+    {{ bin_dir }}/kubectl -n kubesphere-monitoring-system get servicemonitor
+    ks-apiserver ks-controller-manager --ignore-not-found -o name
+  register: dou_heng_core_monitors
+  changed_when: false
+  when: dou_heng_monitor_crd.stdout | length > 0
+
+- name: DouHeng | Move existing discovery rules while keeping the alert job names
+  command:
+    argv:
+      - "{{ bin_dir }}/kubectl"
+      - -n
+      - kubesphere-monitoring-system
+      - patch
+      - "{{ item }}"
+      - --type=merge
+      - -p
+      - "{{ {'spec': {'jobLabel': 'app', 'selector': {'matchLabels': {'douheng.cn/service-name': 'ps-' + (item.split('/')[-1])[3:]}}}} | to_json }}"
+  loop: "{{ dou_heng_core_monitors.stdout_lines | default([]) }}"
+
+- name: DouHeng | Finish the Service cutover after callers have migrated
+  when:
+    - dou_heng_legacy_services | bool
+    - common.core.services.cleanupLegacy | default(false) | bool
+  block:
+    - name: DouHeng | Release the legacy Console NodePort
+      command:
+        argv:
+          - "{{ bin_dir }}/kubectl"
+          - -n
+          - douheng-system
+          - patch
+          - service
+          - ks-console
+          - --type=json
+          - -p
+          - '[{"op":"replace","path":"/spec/type","value":"ClusterIP"},{"op":"remove","path":"/spec/ports/0/nodePort"}]'
+      when: dou_heng_legacy_console_port | bool
+
+    - name: DouHeng | Assign the Console port to dh-console and remove legacy Services
+      command: >-
+        {{ bin_dir }}/helm upgrade ks-core {{ kubesphere_dir }}/ks-core/
+        -f {{ kubesphere_dir }}/ks-core/custom-values-ks-core.yaml --namespace douheng-system
+        --set image.pullPolicy=Always

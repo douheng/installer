@@ -1,0 +1,12 @@
+PanShu Installer (磐枢)
+Based on KubeSphere Installer
+https://github.com/kubesphere/ks-installer
+
+PanShu contributors modified this distribution in 2026.
+Installation roles, offline deployment templates and accelerator checks.
+See MODIFICATIONS.md for the comparison baseline and changes.
+Original attribution and licensing notices remain applicable.
+This notice is informational and does not change the license.
+
+Licensing scope for this distribution is documented in LICENSING.md.
+The separate PanShu Community License applies only to identified original portions.

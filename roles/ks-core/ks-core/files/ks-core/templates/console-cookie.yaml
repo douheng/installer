@@ -1,0 +1,11 @@
+{{/* Copyright 2026 PanShu contributors. SPDX-License-Identifier: Apache-2.0 */}}
+{{- $name := printf "%s-console-cookie" .Release.Name -}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $name | default dict -}}
+{{- $key := get ($existing.data | default dict) "signing-key" -}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+type: Opaque
+data:
+  signing-key: {{ $key | default (randAlphaNum 64 | b64enc) | quote }}

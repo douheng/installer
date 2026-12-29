@@ -1,0 +1,60 @@
+---
+- name: Monitoring | Select NVIDIA collector
+  set_fact:
+    gpu_smi_enabled: >-
+      {{ (monitoring.gpu.nvidia_smi.enabled | default(true) | bool)
+         and not (monitoring.gpu.nvidia_dcgm_exporter.enabled | default(false) | bool) }}
+
+- name: Monitoring | Remove inactive GPU collector
+  command: >-
+    {{ bin_dir }}/kubectl -n kubesphere-monitoring-system delete
+    daemonset,service,servicemonitor douheng-gpu-smi --ignore-not-found
+  when: not (gpu_smi_enabled | bool)
+
+- name: Monitoring | Configure offline GPU metrics
+  when: gpu_smi_enabled | bool
+  block:
+    - name: Monitoring | Detect NVIDIA device plugin resources
+      command: "{{ bin_dir }}/kubectl get nodes -o json"
+      register: gpu_nodes
+      changed_when: false
+
+    - name: Monitoring | Mark GPU nodes without an existing GPU label
+      command: >-
+        {{ bin_dir }}/kubectl label node {{ item.metadata.name }} nvidia.com/gpu.present=true
+      loop: "{{ (gpu_nodes.stdout | from_json)['items'] }}"
+      loop_control:
+        label: "{{ item.metadata.name }}"
+      when:
+        - item.status.allocatable['nvidia.com/gpu'] | default(0) | int > 0
+        - item.metadata.labels['nvidia.com/gpu.present'] is not defined
+
+    - name: Monitoring | Resolve the current offline installer image
+      command: >-
+        {{ bin_dir }}/kubectl -n douheng-system get pod {{ lookup('env', 'HOSTNAME') }}
+        -o jsonpath={.spec.containers[0].image}
+      register: gpu_installer
+      changed_when: false
+      when: monitoring.gpu.nvidia_smi.image is not defined
+
+    # Use the plugin's runtime without requiring cluster-wide RuntimeClass access.
+    - name: Monitoring | Discover NVIDIA device plugin runtime
+      command: >-
+        {{ bin_dir }}/kubectl get daemonsets -A
+        -o 'jsonpath={range .items[*]}{.metadata.name}{" "}{.spec.template.spec.containers[*].image}{"|"}{.spec.template.spec.runtimeClassName}{"\n"}{end}'
+      register: gpu_class
+      changed_when: false
+
+    - name: Monitoring | Render GPU collector and ServiceMonitor
+      template:
+        src: gpu-smi.yaml.j2
+        dest: "{{ kubesphere_dir }}/gpu-smi.yaml"
+      vars:
+        gpu_image: "{{ monitoring.gpu.nvidia_smi.image | default(gpu_installer.stdout) }}"
+        gpu_runtime: >-
+          {{ monitoring.gpu.nvidia_smi.runtimeClassName | default(
+             gpu_class.stdout_lines | select('search', 'nvidia.*device-plugin|nvidia/k8s-device-plugin')
+             | map('split', '|') | map('last') | reject('equalto', '') | first | default('')) }}
+
+    - name: Monitoring | Apply GPU collector and ServiceMonitor
+      command: "{{ bin_dir }}/kubectl apply -f {{ kubesphere_dir }}/gpu-smi.yaml"

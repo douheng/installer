@@ -1,0 +1,37 @@
+{# Modified by PanShu contributors in 2026. #}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  labels:
+    app: openpitrix
+    component: openpitrix-upgrade-job
+    version: v3.2.0
+  name: openpitrix-upgrade-job
+  namespace: douheng-system
+spec:
+  backoffLimit: 100
+  template:
+    metadata:
+      labels:
+        app: openpitrix
+        component: openpitrix-upgrade-job
+        version: v3.2.0
+    spec:
+      serviceAccountName: kubesphere
+      restartPolicy: OnFailure
+      containers:
+        - name: upgrade
+          command:
+            - sh
+            - -c
+            - upgrade && import-app import
+          image: {{ openpitrix_job_repo }}:{{ openpitrix_job_tag }}
+          imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - mountPath: /etc/kubesphere
+              name: douheng-config
+      volumes:
+        - name: douheng-config
+          configMap:
+            name: douheng-config

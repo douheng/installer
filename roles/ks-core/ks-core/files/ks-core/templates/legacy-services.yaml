@@ -1,0 +1,16 @@
+{{- if .Values.serviceMigration.retainLegacy }}
+{{- range $name := list "ks-apiserver" "ks-console" "ks-controller-manager" }}
+{{- $legacy := lookup "v1" "Service" $.Release.Namespace $name }}
+{{- if $legacy }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- toYaml $legacy.metadata.labels | nindent 4 }}
+spec:
+  {{- toYaml $legacy.spec | nindent 2 }}
+{{- end }}
+{{- end }}
+{{- end }}

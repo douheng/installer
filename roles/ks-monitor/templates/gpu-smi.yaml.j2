@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: douheng-gpu-smi
+  namespace: kubesphere-monitoring-system
+spec:
+  selector:
+    matchLabels:
+      app: douheng-gpu-smi
+  template:
+    metadata:
+      labels:
+        app: douheng-gpu-smi
+    spec:
+      automountServiceAccountToken: false
+{% if gpu_runtime %}
+      runtimeClassName: {{ gpu_runtime | to_json }}
+{% endif %}
+      nodeSelector:
+        kubernetes.io/os: linux
+        nvidia.com/gpu.present: "true"
+      tolerations:
+      - operator: Exists
+      containers:
+      - name: collector
+        image: {{ gpu_image | to_json }}
+        imagePullPolicy: IfNotPresent
+        command: ["python3", "-B", "-c"]
+        args:
+        - |
+          {{ lookup('file', role_path + '/files/gpu-smi.py') | indent(10) }}
+        env:
+        - name: NVIDIA_VISIBLE_DEVICES
+          value: all
+        - name: NVIDIA_DRIVER_CAPABILITIES
+          value: utility
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        ports:
+        - name: metrics
+          containerPort: 9835
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 1002
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {cpu: 500m, memory: 128Mi}
+        volumeMounts:
+        - {name: lib, mountPath: /host/lib, readOnly: true}
+        - {name: lib64, mountPath: /host/lib64, readOnly: true}
+      volumes:
+      - name: lib
+        hostPath: {path: /lib}
+      - name: lib64
+        hostPath: {path: /lib64}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: douheng-gpu-smi
+  namespace: kubesphere-monitoring-system
+  labels:
+    app: douheng-gpu-smi
+spec:
+  clusterIP: None
+  selector:
+    app: douheng-gpu-smi
+  ports:
+  - name: metrics
+    port: 9835
+    targetPort: metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: douheng-gpu-smi
+  namespace: kubesphere-monitoring-system
+  labels:
+    app.kubernetes.io/part-of: kube-prometheus
+    app.kubernetes.io/vendor: kubesphere
+spec:
+  selector:
+    matchLabels:
+      app: douheng-gpu-smi
+  endpoints:
+  - port: metrics
+    interval: 30s
+    scrapeTimeout: 12s
+    metricRelabelings:
+    - action: keep
+      sourceLabels: [__name__]
+      regex: DCGM_FI_DEV_(FB_USED_BYTES|FB_CAPACITY_BYTES|GPU_UTIL|GPU_TEMP|POWER_USAGE)

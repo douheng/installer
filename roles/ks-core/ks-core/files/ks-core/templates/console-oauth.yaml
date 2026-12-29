@@ -1,0 +1,11 @@
+{{- if include "douheng.managedOAuth" . -}}
+{{- $name := printf "%s-console-oauth" .Release.Name -}}
+{{- $old := lookup "v1" "Secret" .Release.Namespace $name | default dict -}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+type: Opaque
+data:
+  client-secret: {{ get ($old.data | default dict) "client-secret" | default (randAlphaNum 48 | b64enc) | quote }}
+{{- end }}

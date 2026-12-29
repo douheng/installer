@@ -1,0 +1,8 @@
+# Merge patch for the EXISTING ClusterConfiguration, not a new installation.
+# kubectl -n douheng-system patch cc ks-installer --type merge --patch-file deploy/douheng-core-images-patch.yaml
+spec:
+  ks_apiserver_tag: v1.8.0
+  ks_controller_manager_tag: v1.8.0
+  ks_console_repo: dh-console
+  ks_console_tag: v1.8.0
+  ks_image_pull_policy: IfNotPresent

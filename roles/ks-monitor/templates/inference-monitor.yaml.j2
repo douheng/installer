@@ -1,0 +1,22 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: douheng-vllm
+  namespace: kubesphere-monitoring-system
+  labels:
+    douheng.cn/stack: internal
+spec:
+  selector:
+    matchExpressions:
+      - key: compute.douheng.cn/inference
+        operator: Exists
+  namespaceSelector:
+    any: true
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: 'vllm:.*|http_requests_total'
+          action: keep

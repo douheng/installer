@@ -1,0 +1,3 @@
+# Some Linux 4.19 kernels report copied bytes at EOF, causing shutil to loop.
+# Preserve the sendfile and buffered-copy fallbacks for Ansible.
+import shutil; shutil._USE_CP_COPY_FILE_RANGE = False

@@ -1,0 +1,18 @@
+# Modified by PanShu contributors in 2026.
+---
+
+- hosts: localhost
+  gather_facts: false
+  pre_tasks:
+    - name: Detect an existing resource metrics provider
+      command: kubectl get apiservice v1beta1.metrics.k8s.io --ignore-not-found -o name
+      register: metrics_provider
+      changed_when: false
+      when: metrics_server is defined and metrics_server.enabled | default(false)
+  roles:
+    - kubesphere-defaults
+    - role: metrics-server
+      when:
+        - "metrics_server is defined and metrics_server.enabled == true"
+        - "metrics_provider.stdout | default('') | length == 0"
+        - "status.metricsServer is not defined or status.metricsServer.status is not defined or status.metricsServer.status != 'enabled'"

@@ -1,0 +1,11 @@
+  storage:
+    volumeClaimTemplate:
+      spec:
+{% set storage_class = monitoring.storageClass | default(persistence.storageClass | default(''), true) %}
+{% if storage_class %}
+        storageClassName: {{ storage_class | to_json }}
+{% endif %}
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ volume_size | to_json }}

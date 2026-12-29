@@ -1,0 +1,120 @@
+{{/* DouHeng: migrate unmarked legacy keys once. Never reuse a static demo Secret. */}}
+{{- $name := "notification-manager-webhook-server-cert" -}}
+{{- $old := lookup "v1" "Secret" .Release.Namespace $name | default dict -}}
+{{- $data := $old.data | default dict -}}
+{{- $ca := get $data "ca.crt" -}}
+{{- $crt := get $data "tls.crt" -}}
+{{- $key := get $data "tls.key" -}}
+{{- $labels := dig "metadata" "labels" (dict) $old -}}
+{{- if not (and (eq (get $labels "douheng.cn/issuer") "notification-v1") $ca $crt $key) -}}
+  {{- $issuer := genCA "notification-webhook-ca" 36500 -}}
+  {{- $dns := printf "notification-manager-webhook.%s.svc" .Release.Namespace -}}
+  {{- $pair := genSignedCert "notification-manager-webhook" (list) (list $dns) 36500 $issuer -}}
+  {{- $ca = $issuer.Cert | b64enc -}}
+  {{- $crt = $pair.Cert | b64enc -}}
+  {{- $key = $pair.Key | b64enc -}}
+{{- end -}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    douheng.cn/issuer: notification-v1
+type: kubernetes.io/tls
+data:
+  ca.crt: {{ $ca | quote }}
+  tls.crt: {{ $crt | quote }}
+  tls.key: {{ $key | quote }}
+
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: notification-manager-validating-webhook
+webhooks:
+- admissionReviewVersions:
+  - v1beta1
+  clientConfig:
+    caBundle: {{ $ca | quote }}
+    service:
+      name: notification-manager-webhook
+      namespace: {{ .Release.Namespace }}
+      path: /validate-notification-kubesphere-io-v2beta2-config
+  failurePolicy: Fail
+  name: vconfig.notification.kubesphere.io
+  rules:
+  - apiGroups:
+    - notification.kubesphere.io
+    apiVersions:
+    - v2beta2
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - configs
+  sideEffects: None
+- admissionReviewVersions:
+  - v1beta1
+  clientConfig:
+    caBundle: {{ $ca | quote }}
+    service:
+      name: notification-manager-webhook
+      namespace: {{ .Release.Namespace }}
+      path: /validate-notification-kubesphere-io-v2beta2-receiver
+  failurePolicy: Fail
+  name: vreceiver.notification.kubesphere.io
+  rules:
+  - apiGroups:
+    - notification.kubesphere.io
+    apiVersions:
+    - v2beta2
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - receivers
+  sideEffects: None
+- admissionReviewVersions:
+  - v1beta1
+  clientConfig:
+    caBundle: {{ $ca | quote }}
+    service:
+      name: notification-manager-webhook
+      namespace: {{ .Release.Namespace }}
+      path: /validate-notification-kubesphere-io-v2beta2-router
+  failurePolicy: Fail
+  name: vrouter.notification.kubesphere.io
+  rules:
+  - apiGroups:
+    - notification.kubesphere.io
+    apiVersions:
+    - v2beta2
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - routers
+  sideEffects: None
+- admissionReviewVersions:
+  - v1beta1
+  clientConfig:
+    caBundle: {{ $ca | quote }}
+    service:
+      name: notification-manager-webhook
+      namespace: {{ .Release.Namespace }}
+      path: /validate-notification-kubesphere-io-v2beta2-silence
+  failurePolicy: Fail
+  name: vsilence.notification.kubesphere.io
+  rules:
+  - apiGroups:
+    - notification.kubesphere.io
+    apiVersions:
+    - v2beta2
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - silences
+  sideEffects: None
+---
+{{ include "douheng.notification.operator" (dict "Values" .Values "digest" ($crt | sha256sum)) }}

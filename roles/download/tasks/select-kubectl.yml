@@ -1,0 +1,15 @@
+---
+- name: Validate the API server version
+  assert:
+    that: kubernetes_version is match('^v?1[.][0-9]+([.]|$)')
+
+- name: Select the nearest bundled kubectl
+  set_fact:
+    ks_kubectl_tag: "{{ item.value }}"
+  loop: "{{ ks_kubectl_versions | dict2items | reverse | list }}"
+  when: (kubernetes_version.split('.')[1] | int) >= (item.key.split('.')[1] | int)
+
+- name: Warn when kubectl exceeds supported version skew
+  debug:
+    msg: "WARNING kubectl {{ ks_kubectl_tag }} and Kubernetes {{ kubernetes_version }} differ by more than one minor version"
+  when: ((kubernetes_version.split('.')[1] | int) - (ks_kubectl_tag.split('.')[1] | int)) | abs > 1

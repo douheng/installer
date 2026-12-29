@@ -1,0 +1,74 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: douheng-compute-health
+  namespace: kubesphere-monitoring-system
+  labels:
+    prometheus: k8s
+    role: alert-rules
+spec:
+  groups:
+    - name: douheng.accelerators
+      rules:
+        - alert: DouHengAcceleratorHot
+          expr: '({__name__=~"DCGM_FI_DEV_GPU_TEMP(_CELSIUS)?|npu_chip_info_temperature",node!=""} >= 85) <= 200'
+          for: 5m
+          labels: {severity: warning}
+          annotations: {summary: '加速卡温度持续达到 85 °C，请检查散热和负载'}
+        - alert: DouHengGPUXid
+          expr: '({__name__=~"DCGM_FI_DEV_XID_ERRORS?",node!=""} > 0) < 10000'
+          for: 1m
+          labels: {severity: critical}
+          annotations: {summary: 'GPU 报告 XID 错误，请核对驱动日志和设备状态'}
+        - alert: DouHengGPUEcc
+          expr: '(DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{node!=""} > 0) < 1e15'
+          for: 1m
+          labels: {severity: critical}
+          annotations: {summary: 'GPU 存在不可纠正 ECC 错误，请检查硬件'}
+        - alert: DouHengAcceleratorCapacityLost
+          expr: 'kube_node_status_capacity{resource=~"nvidia_com_gpu|huawei_com_npu|huawei_com_Ascend[A-Za-z0-9]*"} > on(node,resource) kube_node_status_allocatable{resource=~"nvidia_com_gpu|huawei_com_npu|huawei_com_Ascend[A-Za-z0-9]*"}'
+          for: 5m
+          labels: {severity: warning}
+          annotations: {summary: '节点可分配卡数低于容量，请检查设备插件及故障设备'}
+        - alert: DouHengAcceleratorStartupTimeout
+          expr: >-
+            (kube_pod_status_phase{phase="Pending"} == 1)
+            and on(namespace,pod,uid) (kube_pod_info{node!=""} == 1)
+            and on(namespace,pod,uid)
+            ((kube_pod_container_resource_requests{resource=~"nvidia_com_gpu|huawei_com_npu|huawei_com_Ascend[A-Za-z0-9]*"} > 0)
+            or (kube_pod_init_container_resource_requests{resource=~"nvidia_com_gpu|huawei_com_npu|huawei_com_Ascend[A-Za-z0-9]*"} > 0))
+            unless on(namespace,pod,uid) kube_pod_deletion_timestamp
+          for: 15m
+          labels: {severity: warning}
+          annotations: {summary: '整卡 Pod 已绑定节点，持续 15 分钟未启动，请检查初始化日志和事件'}
+    - name: douheng.accounting
+      interval: 1m
+      rules:
+        - record: douheng:gpu_cards
+          expr: >-
+            (sum by(namespace,pod,uid,node,resource) (
+            max by(namespace,pod,uid,node,resource,container)
+            (kube_pod_container_resource_requests{node!="",resource=~"nvidia_com_gpu|huawei_com_npu|huawei_com_Ascend[A-Za-z0-9]*"} > 0))
+            and on(namespace,pod,uid) (kube_pod_status_phase{phase=~"Pending|Running"} == 1))
+            * on(node) group_left(pool,device)
+            (max by(node,pool,device) (label_replace(label_replace(kube_node_labels,"pool","$1","label_compute_douheng_cn_pool","(.+)"),"device","$1","label_compute_douheng_cn_model","(.+)")) or on(node) max by(node) (kube_pod_info{node!=""}))
+            * on(namespace,pod,uid) group_left(creator)
+            (max by(namespace,pod,uid,creator) (label_replace(kube_pod_annotations,"creator","$1","annotation_kubesphere_io_creator","(.+)")) or on(namespace,pod,uid) max by(namespace,pod,uid) (kube_pod_info))
+        - record: douheng:gpu_util
+          expr: >-
+            (max by(namespace,pod,UUID) ((DCGM_FI_DEV_GPU_UTIL{pod!="",namespace!="",UUID!="",exported_pod=""} >= 0)
+            or label_replace(label_replace(DCGM_FI_DEV_GPU_UTIL{exported_namespace!="",exported_pod!="",UUID!=""} >= 0,"pod","$1","exported_pod","(.+)"),"namespace","$1","exported_namespace","(.+)")) <= 100)
+            * on(namespace,pod) group_left(node,resource,pool,creator,device)
+            (douheng:gpu_cards{resource="nvidia_com_gpu"} > bool 0)
+            or
+            max by(namespace,pod,node,id) (
+            label_replace(label_replace((npu_chip_info_utilization{node!="",id!="",exported_namespace!="",pod_name!=""} >= 0) <= 100,
+            "pod","$1","pod_name","(.+)"),"namespace","$1","exported_namespace","(.+)"))
+            * on(namespace,pod,node) group_left(resource,pool,creator,device)
+            (douheng:gpu_cards{resource="huawei_com_npu"} > bool 0)
+        - record: douheng:gpu_observed
+          expr: count without(UUID,id) (douheng:gpu_util)
+        - record: douheng:gpu_busy
+          expr: sum without(UUID,id) (douheng:gpu_util)
+        - record: douheng:gpu_idle
+          expr: sum without(UUID,id) (douheng:gpu_util < bool 10)
