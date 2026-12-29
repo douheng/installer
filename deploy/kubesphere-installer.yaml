@@ -317,7 +317,7 @@ spec:
       containers:
       - name: installer
         image: dh-installer:v1.8.0
-        imagePullPolicy: "Always"
+        imagePullPolicy: IfNotPresent
         resources:
           limits:
             cpu: "1"

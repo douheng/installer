@@ -32,7 +32,7 @@
       - --namespace
       - douheng-system
       - --set
-      - "serviceMigration.retainLegacy={{ dou_heng_legacy_services | bool | lower }},serviceMigration.legacyConsolePort={{ dou_heng_legacy_console_port | bool | lower }},serviceMigration.legacyWebhook={{ dou_heng_legacy_webhook | bool | lower }},image.pullPolicy={{ 'Always' if dou_heng_legacy_services | bool else ks_image_pull_policy }}"
+      - "serviceMigration.retainLegacy={{ dou_heng_legacy_services | bool | lower }},serviceMigration.legacyConsolePort={{ dou_heng_legacy_console_port | bool | lower }},serviceMigration.legacyWebhook={{ dou_heng_legacy_webhook | bool | lower }}"
 
 - name: DouHeng | Wait for the migrated core deployments
   command: "{{ bin_dir }}/kubectl -n douheng-system rollout status deployment/{{ item }} --timeout=300s"
@@ -66,7 +66,7 @@
   command: >-
     {{ bin_dir }}/helm upgrade ks-core {{ kubesphere_dir }}/ks-core/
     -f {{ kubesphere_dir }}/ks-core/custom-values-ks-core.yaml --namespace douheng-system
-    --set serviceMigration.retainLegacy=true,serviceMigration.legacyConsolePort={{ dou_heng_legacy_console_port | bool | lower }},image.pullPolicy=Always
+    --set serviceMigration.retainLegacy=true,serviceMigration.legacyConsolePort={{ dou_heng_legacy_console_port | bool | lower }}
   when: dou_heng_legacy_webhook | bool
 
 - name: DouHeng | Check whether ServiceMonitors are installed
@@ -118,4 +118,3 @@
       command: >-
         {{ bin_dir }}/helm upgrade ks-core {{ kubesphere_dir }}/ks-core/
         -f {{ kubesphere_dir }}/ks-core/custom-values-ks-core.yaml --namespace douheng-system
-        --set image.pullPolicy=Always

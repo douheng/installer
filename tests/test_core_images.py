@@ -198,6 +198,32 @@ class CoreImagesTest(unittest.TestCase):
             if key != 'ks_image_pull_policy':
                 self.assertEqual(values[key], value)
 
+    def test_installer_reuses_cached_image(self):
+        manifest = ROOT / 'deploy/kubesphere-installer.yaml'
+        deployments = [doc for doc in yaml.safe_load_all(manifest.read_text('utf-8'))
+                       if doc and doc['kind'] == 'Deployment'
+                       and doc['metadata']['name'] == 'dh-installer']
+        self.assertEqual(len(deployments), 1)
+        containers = deployments[0]['spec']['template']['spec']['containers']
+        self.assertEqual([c['imagePullPolicy'] for c in containers
+                          if c['name'] == 'installer'], ['IfNotPresent'])
+
+    def test_service_migration_uses_shared_values_at_every_stage(self):
+        path = ROOT / 'roles/ks-core/ks-core/tasks/service-migration.yaml'
+        tasks = yaml.safe_load(path.read_text('utf-8'))
+        upgrades = []
+        for task in tasks:
+            for step in task.get('block', [task]):
+                command = step.get('command', '')
+                if isinstance(command, dict):
+                    command = ' '.join(command['argv'])
+                if '/helm upgrade' in command:
+                    upgrades.append(command)
+        self.assertEqual(len(upgrades), 3)
+        for command in upgrades:
+            self.assertIn('-f {{ kubesphere_dir }}/ks-core/custom-values-ks-core.yaml', command)
+            self.assertNotIn('image.pullPolicy', command)
+
     def test_three_deployments_use_shared_policy(self):
         chart = ROOT / 'roles/ks-core/ks-core/files/ks-core/templates'
         for name in ('ks-console.yml', 'ks-apiserver.yml',
