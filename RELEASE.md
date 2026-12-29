@@ -37,7 +37,7 @@ S2I 由 Helm 本地生成证书，无需联网或安装 cert-manager。升级时
 - 内置监控的通知组件在执行监控角色时检查证书标记。旧版 2.3.0 无标记时重新签发，更新四处准入 CA 和 Pod 校验注解，原有安装钩子同步两处 CRD 转换 CA。首次迁移安排维护窗口，确认 webhook 可用、CRD 转换正常。外部监控不会走这条路径。若升级控制器跳过已启用组件，需单独核验监控角色是否执行。
 - 内置 MinIO 使用 douheng-system/minio 中的 accesskey 和 secretkey。新装随机生成，升级继续使用原值。内部 DevOps、应用商店从 Secret 注入凭据。升级前确认已有 Secret 和两项数据都存在。缺失时先恢复原值，勿生成另一套密钥。旧版共用密钥应另行安排服务端及各客户端同步轮换。外置 S3 请保留 common.s3 原有端点和凭据。独立使用旧 rclone 模板需显式提供 op_minio_accesskey 和 op_minio_secretkey。
 - Redis 继续使用 redis-secret 的 auth 字段。旧 Secret 不自动改值。旧内部 SonarQube 令牌初始化任务需要 sonarqube_user_passwd 或 DOUHENG_SONAR_PASSWORD，外部令牌配置不变。
-- API 和控制台必须使用配套构建。console.managedOAuth 默认 auto，新安装的两个镜像版本均为正式 v1.8.1 及以上时自动创建共享 Secret。版本判断仅识别带或不带 v 的三段数字。旧安装升级不自动切换，已启用的继续复用。两端均完成升级并确认其他客户端兼容后，可在维护窗口设置 common.core.console.managedOAuth 为 true，或直接给 Helm 设置 console.managedOAuth=true。自定义构建和非标准标签也可显式启用。若保留旧镜像或旧内置客户端先保持兼容模式。自定义 OAuth 客户端仍需使用它自己的配置。
+- API 和控制台必须使用配套构建。console.managedOAuth 默认 auto，新安装的两个镜像版本均为正式 v1.0.0 或符合旧版兼容条件时自动创建共享 Secret。版本判断仅识别带或不带 v 的三段数字。旧安装升级不自动切换，已启用的继续复用。两端均完成升级并确认其他客户端兼容后，可在维护窗口设置 common.core.console.managedOAuth 为 true，或直接给 Helm 设置 console.managedOAuth=true。自定义构建和非标准标签也可显式启用。若保留旧镜像或旧内置客户端先保持兼容模式。自定义 OAuth 客户端仍需使用它自己的配置。
 - Harbor 辅助脚本从 HARBOR_URL、HARBOR_USER 和 HARBOR_PASSWORD_FILE 取值。URL 使用带协议的地址，不带路径和用户信息。优先使用受信任的 HTTPS 和仅本人可读的密码文件。也支持 HARBOR_PASSWORD。Docker 登录地址默认从 URL 提取，可用 HARBOR_REGISTRY 覆盖。脚本不参与常规安装和升级。
 
 已交付的历史包及日志需单独检查。若发现真实密钥暴露，应先吊销或轮换，再验证登录、令牌刷新、缓存、对象存储和监控链路。回滚时不要恢复已撤销凭据。

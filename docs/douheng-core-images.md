@@ -22,7 +22,7 @@ kubectl -n douheng-system patch cc ks-installer --type merge --patch-file ks-ins
 
 该 merge patch 仅配置 Console 镜像及三个核心 Deployment 的公共拉取策略，保留其他已有配置和两个后端的镜像选择。现有 v3.4.1 安装器已经支持这些顶层变量：控制器把 `spec` 写成 Ansible extra vars，模板把它们写入 Helm values。因此现有集群采用该修复不必先替换安装器镜像（前提是当前集群已采用斗衡核心命名空间）。
 
-若镜像位于私有仓库，请先把补丁中的 `ks_console_repo` 改为实际地址，例如 `registry.example.com/douheng/dh-console`，标签仍填 `v1.1.0`。`dh-console` 是未限定仓库名，不是“本机 Docker Desktop 镜像”的引用。使用本地镜像时，须将镜像导入每个可能运行 Console 的节点所用的容器运行时；Docker Desktop 的本机镜像不会自动出现在远端集群的 containerd 中。
+若镜像位于私有仓库，请先把补丁中的 `ks_console_repo` 改为实际地址，例如 `registry.example.com/douheng/dh-console`，标签仍填 `v1.0.0`。`dh-console` 是未限定仓库名，不是“本机 Docker Desktop 镜像”的引用。使用本地镜像时，须将镜像导入每个可能运行 Console 的节点所用的容器运行时；Docker Desktop 的本机镜像不会自动出现在远端集群的 containerd 中。
 
 ## 新安装与二开镜像
 
@@ -70,7 +70,7 @@ common:
 保留 `common` 和 `core` 下原有其他设置。安装器会将 NodePort 移到
 `dh-console` 并清理旧 Service。切换 NodePort 时可能短暂中断。
 
-## v1.3.0 可选推理镜像
+## v1.0.0 可选推理镜像
 
 先把独立 OCI 扩展导入私有仓库。合并以下字段到现有 ClusterConfiguration.spec，项目应已创建并限于可信操作员。基础镜像列表不包含 vLLM 或模型权重。
 
@@ -80,11 +80,11 @@ ai_vllm_image: registry.example.com/ai/vllm-openai:v0.11.0
 ai_prometheus: http://prometheus-operated.kubesphere-monitoring-system.svc:9090
 ```
 
-v1.8.0 新服务通过 spec.runtime 引用 ai_studio_catalog 中的 vLLM 镜像 ID。登记 GPU 镜像时使用 device=gpu，4090 使用 arch=amd64。950DT 使用独立验证的 device=npu、arch=arm64 镜像及 ascend RuntimeClass。先升级 ai-resources.yaml 中的 CRD，再更新后端和控制台。默认镜像用于扫描回退及旧服务。基础包不含任何推理引擎或模型权重。NVIDIA 和昇腾离线制品的制作流程见 douheng/install/extensions/vllm/README.md。
+v1.0.0 新服务通过 spec.runtime 引用 ai_studio_catalog 中的 vLLM 镜像 ID。登记 GPU 镜像时使用 device=gpu，4090 使用 arch=amd64。950DT 使用独立验证的 device=npu、arch=arm64 镜像及 ascend RuntimeClass。先升级 ai-resources.yaml 中的 CRD，再更新后端和控制台。默认镜像用于扫描回退及旧服务。基础包不含任何推理引擎或模型权重。NVIDIA 和昇腾离线制品的制作流程见 douheng/install/extensions/vllm/README.md。
 
 默认项目列表为空，不启动推理控制器。清空列表前先清理服务及模型登记。内置监控同步安装推理 ServiceMonitor 和卡时记录规则。打包和离线导入脚本见 douheng 同分支的 install/extensions/vllm。
 
-## v1.8.0 可选 AI 开发实例
+## v1.0.0 可选 AI 开发实例
 
 将所需字段合入 ClusterConfiguration.spec。导入脚本和镜像制作说明见 douheng 同版本 install/extensions/studio。镜像按需独立导入，允许只配置一种开发工具，不要求启用 vLLM。
 
@@ -97,7 +97,7 @@ ai_code_image: registry.example.com/ai/code-server:v1.5.0
 
 仅开放给可信团队的专用项目，工作空间和实例凭据在项目内按 Kubernetes 权限共享。准备支持 UID 1000 写入的持久卷和镜像拉取权限。默认仅通过端口转发访问。配置域名前准备通配 DNS、支持 WebSocket 的默认 Ingress 控制器和通配 TLS 证书。GPU 编程需换用包含 CUDA 和目标框架的兼容镜像。清空项目或镜像配置前先删除实例，按需保留独立 PVC。
 
-## v1.8.0 在线管理与离线安装
+## v1.0.0 在线管理与离线安装
 
 启用算力中心后，管理员可从「系统配置」选择开放项目、镜像、默认工作空间容量和存储类。首次保存前使用安装配置，ai_workspace_class 为空时使用集群默认存储类，ai_workspace_gi 默认为 20。保存后以安装命名空间下的 dh-ai-settings 为准，安装器升级不覆盖该 ConfigMap。迁移或卸载平台前请保留此对象。切换镜像和域名可能导致现有实例重新部署，建议在维护窗口操作。
 

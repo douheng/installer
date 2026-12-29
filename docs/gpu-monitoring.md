@@ -15,7 +15,7 @@ monitoring:
     nvidia_smi:
       enabled: true
       # runtimeClassName: nvidia
-      # image: registry.example.com/douheng/dh-installer:v1.8.0
+      # image: registry.example.com/douheng/dh-installer:v1.0.0
 ```
 
 启用内置 nvidia_dcgm_exporter 时自动停用本采集器。已有外部 DCGM 或自定义采集器时请显式设置 nvidia_smi.enabled 为 false，避免重复采集。外部 Prometheus 需自行对接。

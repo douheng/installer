@@ -108,7 +108,7 @@ class CredentialLifecycle(unittest.TestCase):
                                   for k in ('ACCESSKEYID', 'SECRETACCESSKEY')})
 
     def test_paired_oauth(self):
-        tags = {'image': {'ks_console_tag': 'v1.8.1', 'ks_apiserver_tag': 'v1.8.1'}}
+        tags = {'image': {'ks_console_tag': 'v1.0.0', 'ks_apiserver_tag': 'v1.0.0'}}
         name = 'probe-console-oauth'
         first = render(CORE, tags)
         sec = one(first, 'Secret', name)
@@ -119,7 +119,7 @@ class CredentialLifecycle(unittest.TestCase):
             self.assertEqual(ref, {'name': name, 'key': 'client-secret'})
         self.assertTrue(one(render(CORE, tags, sec, True), 'Secret', name)['data'] == sec['data'])
         for docs in (render(CORE, tags, {}, True),
-                     render(CORE, {'image': {'ks_console_tag': 'v1.8.0'}})):
+                     render(CORE, {'image': {'ks_console_tag': 'v1.0.0-rc.1'}})):
             self.assertFalse(any(d['metadata']['name'] == name for d in docs))
 
     def test_devops_storage_and_jenkins(self):

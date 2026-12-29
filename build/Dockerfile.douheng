@@ -42,6 +42,6 @@ ENV PATH="/opt/installer-venv/bin:$PATH" \
 WORKDIR /kubesphere
 USER kubesphere
 LABEL org.opencontainers.image.title="DouHeng installer" \
-      org.opencontainers.image.version="1.8.0"
+      org.opencontainers.image.version="1.0.0"
 ENTRYPOINT ["/shell-operator"]
 CMD ["start"]
