@@ -25,12 +25,12 @@ class CompatibilityTest(unittest.TestCase):
         warning = env.compile_expression(tasks[2]['when'])
         inventory = {env.from_string(v['tag']).render(defaults)
                      for k, v in defaults['images'].items() if k.startswith('ks_kubectl')}
-        self.assertEqual(inventory, {'v1.22.0', 'v1.30.14', 'v1.36.8'})
+        self.assertEqual(inventory, {'v1.22.0', 'v1.30.14', 'v1.36.8', 'v1.38.0'})
         for server, expected, warn in [
             ('v1.22.0', 'v1.22.0', False), ('v1.26.0', 'v1.30.14', True),
             ('v1.30.0', 'v1.30.14', False), ('v1.32.2', 'v1.30.14', True),
             ('v1.33.5', 'v1.36.8', True), ('v1.36.8+k3s1', 'v1.36.8', False),
-            ('v1.38.0', 'v1.36.8', True)
+            ('v1.37.0', 'v1.38.0', False), ('v1.38.0', 'v1.38.0', False)
         ]:
             with self.subTest(server=server):
                 selected = [item['value'] for item in loop(**defaults)

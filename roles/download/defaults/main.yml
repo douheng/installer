@@ -69,6 +69,7 @@ ks_kubectl_repo: "{{ base_repo }}{{ namespace_override | default('kubesphere') }
 ks_kubectl_tag: v1.22.0
 # Descending lower bounds, choose the newer client at a tie.
 ks_kubectl_versions:
+  v1.37.0: v1.38.0
   v1.33.0: v1.36.8
   v1.26.0: v1.30.14
   v1.0.0: v1.22.0
@@ -344,6 +345,12 @@ images:
     repo: "{{ ks_kubectl_repo }}"
     tag: "{{ ks_kubectl_versions['v1.26.0'] }}"
     sha256: "{{ ks_kubectl_130_checksum|default(None) }}"
+    group: "kubesphere-images"
+
+  ks_kubectl_138:
+    repo: "{{ ks_kubectl_repo }}"
+    tag: "{{ ks_kubectl_versions['v1.37.0'] }}"
+    sha256: "{{ ks_kubectl_138_checksum|default(None) }}"
     group: "kubesphere-images"
 
   ks_kubectl_136:
