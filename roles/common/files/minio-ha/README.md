@@ -106,8 +106,8 @@ The following table lists the configurable parameters of the MinIO chart and the
 | `extraArgs`                               | Additional command line arguments to pass to the MinIO server                                                                           | `[]`                                       |
 | `replicas`                                | Number of nodes (applicable only for MinIO distributed mode). Should be 4 <= x <= 32                                                    | `4`                                        |
 | `existingSecret`                          | Name of existing secret with access and secret key.                                                                                     | `""`                                       |
-| `accessKey`                               | Default access key (5 to 20 characters)                                                                                                 | `AKIAIOSFODNN7EXAMPLE`                     |
-| `secretKey`                               | Default secret key (8 to 40 characters)                                                                                                 | `wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY` |
+| `accessKey` | Supply both credentials together or reuse the existing Secret. | Generated on first install |
+| `secretKey` | Supply both credentials together or reuse the existing Secret. | Generated on first install |
 | `configPath`                              | Default config file location                                                                                                            | `~/.minio`                                 |
 | `configPathmc`                            | Default config file location for MinIO client - mc                                                                                      | `~/.mc`                                    |
 | `mountPath`                               | Default mount location for persistent drive                                                                                             | `/export`                                  |

@@ -2,15 +2,9 @@
 
 ## 初始登录
 
-KT 和安装器仍读取 `/kubesphere/playbooks/kubesphere_running`。完成提示只展示入口、账号及取密方式。新建 admin 未显式提供密码时随机生成。已有账号继续使用原密码。使用自定义密码或密码哈希时，请使用对应的原始口令，哈希无法用于直接登录。
+本版全新安装且未指定管理员密码时，使用 `admin` 和 `P@88w0rd`。KT Web 成功页显示默认登录信息，安装器的默认登录提示也会写入 `/kubesphere/playbooks/kubesphere_running`。该密码公开可知，请限制安装入口的访问范围，首次登录后立即修改并关闭向导。
 
-仅在受信任的管理员终端执行，勿将输出放进日志、截图或工单。
-
-```sh
-kubectl -n douheng-system get secret kubesphere-secret -o jsonpath='{.data.initAdminPassword}' | base64 -d
-```
-
-若绕过安装器直接使用核心 Helm Chart，且新装时未指定密码，改读同命名空间的 `<release>-bootstrap-admin` Secret 的同名字段。登录后立即修改密码并按内部策略清理初始凭据。Helm 历史和安装器工作目录同样需要访问控制。升级已有账号时不存在初始字段属于正常情况。
+若已指定自定义密码，请使用配置时的原始口令。升级或保留管理员账号重装时，原密码继续生效。旧版本的随机初始值仅适用于当时创建且未改密的账号。请妥善保管 Helm 历史、安装配置和 Secret，排查时参考[首次登录](https://docs.douheng.cn/docs/v1.0/login.html)。
 
 ## 控制台
 
