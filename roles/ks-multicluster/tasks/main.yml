@@ -94,7 +94,7 @@
   retries: 5
   delay: 5
   with_fileglob:
-    - "{{ kubesphere_dir }}/kubefed/federatedcrds/*"
+    - "{{ kubesphere_dir }}/kubefed/federatedcrds/*.yaml"
 
 - name: Kubefed | Wait for extension APIs
   command: >-
