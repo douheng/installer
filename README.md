@@ -2,7 +2,7 @@
 
 [官网](https://douheng.cn/) · [使用文档](https://docs.douheng.cn/docs/) · [快速开始](https://docs.douheng.cn/docs/v1.0/start.html) · [核心仓库](https://github.com/douheng/douheng)
 
-本仓库维护斗衡安装角色、Helm 模板和组件就绪检查。KT Web 负责收集配置，安装器在集群内部署核心服务及所选组件。
+本仓库提供斗衡 DouHeng 的 Ansible 角色、Helm 模板和组件就绪检查。KT Web 负责收集配置、准备镜像，并按需创建 Kubernetes 集群。集群就绪后，安装器在集群内部署斗衡 API、控制器、控制台及所选组件。
 
 ## 安装与验收
 
@@ -11,7 +11,32 @@
 | 尚无 Kubernetes | [新建集群](https://docs.douheng.cn/docs/v1.0/kt-web.html)，选择 Kubernetes 版本并勾选斗衡，配置节点、仓库和离线制品 |
 | 已有 Kubernetes | [在已有集群上安装斗衡](https://docs.douheng.cn/docs/v1.0/existing.html)，核对集群上下文和节点，选择镜像来源及平台组件 |
 
-安装后按[验收清单](https://docs.douheng.cn/docs/v1.0/verify.html)检查节点、控制台和可选监控组件。
+~~~mermaid
+flowchart LR
+    A[KT Web] --> B[新建 Kubernetes 集群]
+    A --> C[检测已有集群]
+    B --> D[斗衡安装器]
+    C --> D
+    D --> E[部署核心服务和所选组件]
+    E --> F[检查就绪状态]
+~~~
+
+### 提交安装前
+
+1. **确认目标集群。** 新建时核对节点角色、CPU 架构和 Kubernetes 版本。已有集群先执行 `kubectl config current-context` 和 `kubectl get nodes`，与向导的检测结果逐项比对。
+2. **确认镜像来源。** [离线安装](https://docs.douheng.cn/docs/v1.0/offline.html)时，核对制品版本和架构。复用私有仓库前确认节点能拉取对应镜像。没有仓库时，可按[部署 Zot](https://docs.douheng.cn/docs/v1.0/zot.html)准备。
+3. **预览配置。** 新建集群时勾选「将斗衡 v1.0.0 配置写入 YAML」，按需选择监控、告警和算力中心。提交前在预览页核对组件和镜像仓库地址。
+
+### 安装后验收
+
+按[验收清单](https://docs.douheng.cn/docs/v1.0/verify.html)检查节点、控制台和可选监控组件。若节点已就绪但斗衡仍在等待，先查看平台命名空间内的副本和事件。
+
+```sh
+kubectl -n douheng-system get deploy,pods,pvc
+kubectl -n douheng-system get events --sort-by=.metadata.creationTimestamp
+```
+
+遇到 `ImagePullBackOff` 时，按事件中的完整镜像地址核对仓库、标签和拉取权限。若监控 PVC 一直处于 `Pending`，使用 `kubectl describe pvc -n douheng-system <PVC名称>` 查看绑定事件和存储类。
 
 - [核心镜像与拉取策略](docs/douheng-core-images.md) · [组件配置](deploy/cluster-configuration.yaml) · [初始登录和升级](RELEASE.md)
 - 旧环境若仍使用 `panshu-system` 或 `kubesphere-system`，先备份并核对资源迁移方案。以下步骤供已采用 `douheng-system` 的集群使用。
