@@ -45,8 +45,8 @@ class ReleaseChecks(unittest.TestCase):
                                                archive.extractfile(entry).read()), entry.name)
         welcome = (ROOT / 'roles/check-result/templates/welcome.j2').read_text('utf8')
         self.assertNotIn('b64decode', welcome)
-        self.assertNotIn('Password:', welcome)
-        self.assertIn('initAdminPassword', welcome)
+        self.assertIn('Password: P@88w0rd', welcome)
+        self.assertNotIn('initAdminPassword', welcome)
 
 
 @unittest.skipUnless(shutil.which('helm'), 'Helm 3 required')
@@ -55,7 +55,8 @@ class OfflineCharts(unittest.TestCase):
         path = 'templates/account.yaml'
         one, two = render(CORE, only=path), render(CORE, only=path)
         self.assertEqual([x['kind'] for x in one], ['Secret', 'User'])
-        self.assertTrue(one[1]['spec']['password'] != two[1]['spec']['password'])
+        self.assertEqual(one[1]['spec']['password'], 'P@88w0rd')
+        self.assertEqual(one[1]['spec']['password'], two[1]['spec']['password'])
         self.assertTrue(base64.b64decode(one[0]['data']['initAdminPassword']).decode()
                         == one[1]['spec']['password'])
         given, = render(CORE, {'adminPassword': 'example-only'}, path)

@@ -5,9 +5,12 @@
 
 Console: http://{{ ks_nodeIP.stdout }}:{{ ks_console_svc_port.stdout }}
 Account: admin
-Initial password (new accounts only): use an authorized terminal, never shared logs.
-  kubectl -n douheng-system get secret kubesphere-secret -o jsonpath='{.data.initAdminPassword}' | base64 -d
-Existing accounts keep their current password. For a supplied hash, use the original password.
+{% if not (authentication | default({})).adminPassword | default('', true) %}
+Password: P@88w0rd
+Change the default password after first login. Existing accounts keep their credentials.
+{% else %}
+Use your configured credentials.
+{% endif %}
 
 NOTES：
   1. After you log into the console, please check the

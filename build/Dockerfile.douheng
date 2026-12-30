@@ -41,6 +41,9 @@ ENV PATH="/opt/installer-venv/bin:$PATH" \
     ANSIBLE_ROLES_PATH=/kubesphere/installer/roles
 WORKDIR /kubesphere
 USER kubesphere
+RUN mkdir -p /kubesphere/kubesphere && \
+    test -w /kubesphere/kubesphere && test -w /kubesphere/playbooks && \
+    test -w /kubesphere/results && test -w /kubesphere/config
 LABEL org.opencontainers.image.title="DouHeng installer" \
       org.opencontainers.image.version="1.0.0"
 ENTRYPOINT ["/shell-operator"]

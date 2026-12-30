@@ -103,7 +103,7 @@
 - name: KubeSphere | Generate init admin password
   block:
     - set_fact:
-        adminPassword: "{{ (authentication | default({})).adminPassword | default('', true) or (lookup('password', '/dev/null chars=ascii_letters,digits length=16') ~ lookup('password', '/dev/null chars=ascii_lowercase length=1') ~ lookup('password', '/dev/null chars=ascii_uppercase length=1') ~ lookup('password', '/dev/null chars=digits length=1')) }}"
+        adminPassword: "{{ (authentication | default({})).adminPassword | default('P@88w0rd', true) }}"
       no_log: true
     - command:
         argv:
