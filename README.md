@@ -1,8 +1,14 @@
 # 斗衡 DouHeng 安装器
 
-[官网](https://douheng.cn/) · [使用文档](https://docs.douheng.cn/docs/) · [快速开始](https://docs.douheng.cn/docs/v1.0/start.html) · [核心仓库](https://github.com/douheng/douheng)
+[官网](https://douheng.cn/) · [下载中心](https://douheng.cn/download/) · [使用文档](https://docs.douheng.cn/docs/) · [快速开始](https://docs.douheng.cn/docs/v1.0/start.html) · [核心仓库](https://github.com/douheng/douheng)
 
 本仓库提供斗衡 DouHeng 的 Ansible 角色、Helm 模板和组件就绪检查。KT Web 负责收集配置、准备镜像，并按需创建 Kubernetes 集群。集群就绪后，安装器在集群内部署斗衡 API、控制器、控制台及所选组件。
+
+[English](README_en.md) · [版本记录](VERSIONS.md) · [路线图](ROADMAP.md) · [参与贡献](CONTRIBUTING.md)
+
+[直接获取 AMD64 / ARM64 制品与校验清单](https://github.com/douheng/douheng#快速安装)
+
+![斗衡系统架构](docs/images/architecture-zh.svg)
 
 ## 安装与验收
 

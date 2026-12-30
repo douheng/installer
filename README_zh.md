@@ -1,6 +1,6 @@
 # 斗衡 DouHeng 安装器
 
-[中文项目说明](README.md) · [官网](https://douheng.cn/) · [使用文档](https://docs.douheng.cn/docs/) · [快速开始](https://docs.douheng.cn/docs/v1.0/start.html)
+[中文项目说明](README.md) · [官网](https://douheng.cn/) · [下载中心](https://douheng.cn/download/) · [使用文档](https://docs.douheng.cn/docs/) · [快速开始](https://docs.douheng.cn/docs/v1.0/start.html)
 
 | 环境 | KT Web 操作 |
 | --- | --- |
