@@ -103,7 +103,6 @@ jobs:
             for arch in amd64 arm64; do
               gzip -d "$image-$arch.tar.gz"
               sudo buildah manifest add "$list" "docker-archive:$PWD/$image-$arch.tar"
-              rm "$image-$arch.tar"
             done
             sudo buildah manifest push --all --authfile "$DOCKER_CONFIG/config.json" \
               "$list" "docker://docker.io/$ref"
