@@ -1,0 +1,50 @@
+name: Sync Gitee
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Branch update"]
+    types: [completed]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 18 * * *'
+
+permissions: {}
+concurrency:
+  group: sync-gitee
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: github.repository == 'douheng/installer' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    environment: gitee-sync
+    timeout-minutes: 12
+    steps:
+      - name: Fetch public branches without checking out code
+        run: |
+          set -euo pipefail
+          git init --bare mirror.git
+          git -C mirror.git fetch --no-tags https://github.com/douheng/installer.git 'refs/heads/*:refs/heads/*'
+          git -C mirror.git show-ref --verify refs/heads/main
+      - name: Fast-forward branches and verify remote commits
+        env:
+          MIRROR_KEY: ${{ secrets.GITEE_SYNC_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp)
+          hosts=$(mktemp)
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$MIRROR_KEY" > "$key"
+          unset MIRROR_KEY
+          echo 'gitee.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEKxHSJ7084RmkJ4YdEi5tngynE8aZe2uEoVVsB/OvYN' > "$hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$hosts -o BatchMode=yes -o ConnectTimeout=25 -o ConnectionAttempts=3"
+          cd mirror.git
+          target=git@gitee.com:gjing1st/installer.git
+          git push --no-follow-tags "$target" 'refs/heads/*:refs/heads/*'
+          git ls-remote --heads "$target" > ../actual
+          git for-each-ref --format='%(objectname)%09%(refname)' refs/heads/ > ../expected
+          while IFS= read -r line; do
+            grep -Fx -- "$line" ../actual || exit 1
+          done < ../expected

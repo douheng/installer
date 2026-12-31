@@ -1,0 +1,11 @@
+name: Branch update
+on:
+  push:
+    branches-ignore: [main]
+permissions: {}
+jobs:
+  notify:
+    if: github.repository == 'douheng/installer'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Request sync from the default branch."
