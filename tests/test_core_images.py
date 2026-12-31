@@ -92,6 +92,12 @@ class CoreImagesTest(unittest.TestCase):
                              'registry.test:5000/team/dh-compute-agent:v1.0.0')
             self.assertEqual(render_images(config, 'computeVendor'), 'ascend')
             self.assertEqual(render_images(config, 'computeNPUSource'), 'auto')
+            self.assertIs(render_images(config, 'computeAgentDiscovery'), False)
+            settings['compute']['agent']['dynamicDiscovery'] = True
+            refreshed = controller_config(settings, Path(directory))
+            self.assertIs(render_images(refreshed, 'computeAgentDiscovery'), True)
+            self.assertEqual(render_images(refreshed, 'computeAgentImage'),
+                             render_images(config, 'computeAgentImage'))
             monitor = settings['compute']['monitoring']
             monitor['accountingRules'] = {'namespace': 'monitoring', 'labels': {'release': 'metrics'}}
             self.assertEqual(controller_config(settings, Path(directory))['compute']['monitoring'], monitor)

@@ -33,6 +33,10 @@ kind: DaemonSet
 metadata:
   name: {{ $name }}
   namespace: {{ $.Release.Namespace }}
+  {{- if eq (toString $.Values.computeAgentDiscovery) "true" }}
+  annotations:
+    compute.douheng.cn/discover: {{ $vendor | quote }}
+  {{- end }}
 spec:
   selector:
     matchLabels:
@@ -76,6 +80,7 @@ spec:
       containers:
         - name: collector
           image: {{ $.Values.computeAgentImage | quote }}
+          imagePullPolicy: IfNotPresent
           env:
             {{- if $ascend }}
             - name: COMPUTE_VENDOR

@@ -15,6 +15,7 @@ ai:
 computePriorities: {{ 'true' if (compute_priorities | default(true) | string | lower) == 'true' else 'false' }}
 {% set center = compute | default({}) %}
 {% set agent = center.get('agent', {}) %}
+computeAgentDiscovery: {{ agent.get('dynamicDiscovery', false) | tojson }}
 computeEnabled: {{ center.get('enabled', true) | tojson }}
 computeNPUSource: {{ center.get('npuSource', 'auto') | tojson }}
 computeVendor: {{ center.get('vendor', 'auto') | tojson }}

@@ -62,6 +62,10 @@ spec:
         env:
         - name: DOUHENG_COMPUTE_ENABLED
           value: {{ .Values.computeEnabled | quote }}
+        {{- if and .Values.computeEnabled .Values.computeAgentImage (eq (toString .Values.computeAgentDiscovery) "true") }}
+        - name: DOUHENG_AGENT_DISCOVERY
+          value: "true"
+        {{- end }}
         - name: DOUHENG_SYSTEM_NAMESPACE
           valueFrom:
             fieldRef:
