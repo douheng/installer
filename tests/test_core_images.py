@@ -89,7 +89,7 @@ class CoreImagesTest(unittest.TestCase):
             self.assertEqual(config['common']['monitoring'], dict(type='external', endpoint=endpoint))
             self.assertEqual(render_images(config, 'ai')['prometheus'], endpoint)
             self.assertEqual(render_images(config, 'computeAgentImage'),
-                             'registry.test:5000/team/dh-compute-agent:v1.0.0')
+                             'registry.test:5000/team/dh-compute-agent:v1.1.0')
             self.assertEqual(render_images(config, 'computeVendor'), 'ascend')
             self.assertEqual(render_images(config, 'computeNPUSource'), 'auto')
             self.assertIs(render_images(config, 'computeAgentDiscovery'), False)
@@ -178,13 +178,13 @@ class CoreImagesTest(unittest.TestCase):
     def test_default_policy_is_local_first(self):
         values = render_images({})
         self.assertEqual(values['pullPolicy'], 'IfNotPresent')
-        self.assertEqual(values['ks_console_tag'], 'v1.0.0')
+        self.assertEqual(values['ks_console_tag'], 'v1.1.0')
 
     def test_release_defaults_match_installer_and_chart(self):
         chart = ROOT / 'roles/ks-core/ks-core/files/ks-core'
         metadata = yaml.safe_load((chart / 'Chart.yaml').read_text('utf-8'))
-        self.assertEqual(metadata['version'], '1.0.0')
-        self.assertEqual(metadata['appVersion'], 'v1.0.0')
+        self.assertEqual(metadata['version'], '1.1.0')
+        self.assertEqual(metadata['appVersion'], 'v1.1.0')
         images = yaml.safe_load((chart / 'values.yaml').read_text('utf-8'))['image']
         defaults = render_images({})
         for key in ('ks_console_tag', 'ks_apiserver_tag', 'ks_controller_manager_tag'):
@@ -201,10 +201,10 @@ class CoreImagesTest(unittest.TestCase):
                 config = controller_config(dict(patch['spec']), Path(directory))
             values = render_images(config)
             self.assertEqual(values['ks_console_repo'], 'dh-console')
-            self.assertEqual(values['ks_console_tag'], 'v1.0.0')
+            self.assertEqual(values['ks_console_tag'], 'v1.1.0')
             self.assertEqual(values['pullPolicy'], 'IfNotPresent')
-            self.assertEqual(values['ks_apiserver_tag'], 'v1.0.0')
-            self.assertEqual(values['ks_controller_manager_tag'], 'v1.0.0')
+            self.assertEqual(values['ks_apiserver_tag'], 'v1.1.0')
+            self.assertEqual(values['ks_controller_manager_tag'], 'v1.1.0')
 
     def test_explicit_policy_and_all_component_overrides(self):
         config = {'ks_image_pull_policy': 'Always'}

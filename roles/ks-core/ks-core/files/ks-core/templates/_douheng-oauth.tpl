@@ -7,7 +7,7 @@
 {{- range $tag := list .Values.image.ks_console_tag .Values.image.ks_apiserver_tag -}}
   {{- if not (regexMatch "^v?[0-9]+[.][0-9]+[.][0-9]+$" (toString $tag)) -}}
     {{- $compatible = false -}}
-  {{- else if not (semverCompare "=1.0.0 || >=1.8.1" (toString $tag)) -}}
+  {{- else if not (semverCompare "=1.0.0 || =1.1.0 || >=1.8.1" (toString $tag)) -}}
     {{- $compatible = false -}}
   {{- end -}}
 {{- end -}}

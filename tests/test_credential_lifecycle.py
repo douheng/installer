@@ -118,7 +118,10 @@ class CredentialLifecycle(unittest.TestCase):
                     if v['name'] == 'DOUHENG_CONSOLE_OAUTH_SECRET']
             self.assertEqual(ref, {'name': name, 'key': 'client-secret'})
         self.assertTrue(one(render(CORE, tags, sec, True), 'Secret', name)['data'] == sec['data'])
-        for docs in (render(CORE, tags, {}, True),
+        current = render(CORE, {})
+        self.assertTrue(one(current, 'Secret', name)['data'])
+        self.assertEqual(one(render(CORE, {}, sec, True), 'Secret', name)['data'], sec['data'])
+        for docs in (render(CORE, {}, {}, True), render(CORE, tags, {}, True),
                      render(CORE, {'image': {'ks_console_tag': 'v1.0.0-rc.1'}})):
             self.assertFalse(any(d['metadata']['name'] == name for d in docs))
 

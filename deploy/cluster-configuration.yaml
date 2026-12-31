@@ -15,7 +15,7 @@ spec:
   #   agent:
   #     enabled: false
   #     dynamicDiscovery: false  # refresh node lists for existing managed collectors
-  #     # image: registry.example.com/douheng/dh-compute-agent:v1.0.0
+  #     # image: registry.example.com/douheng/dh-compute-agent:v1.1.0
   #   monitoring:
   #     mode: external  # or internal
   #     endpoint: http://prometheus.monitoring.svc:9090
@@ -47,11 +47,11 @@ spec:
   # Override individual core images here, not only on the Deployment.
   # Repositories include an optional registry/namespace but not a tag.
   # ks_console_repo: dh-console
-  # ks_console_tag: v1.0.0
+  # ks_console_tag: v1.1.0
   # ks_apiserver_repo: dh-apiserver
-  # ks_apiserver_tag: v1.0.0
+  # ks_apiserver_tag: v1.1.0
   # ks_controller_manager_repo: dh-controller-manager
-  # ks_controller_manager_tag: v1.0.0
+  # ks_controller_manager_tag: v1.1.0
   persistence:
     storageClass: ""        # If there is no default StorageClass in your cluster, you need to specify an existing StorageClass here.
   authentication:
@@ -198,7 +198,7 @@ spec:
       nvidia_smi:                  # Built-in Prometheus only. Reuses the offline dh-installer image.
         enabled: true              # Automatically skipped when nvidia_dcgm_exporter is enabled.
         # runtimeClassName: nvidia # Defaults to the NVIDIA device plugin's runtime.
-        # image: registry.example.com/douheng/dh-installer:v1.0.0
+        # image: registry.example.com/douheng/dh-installer:v1.1.0
       nvidia_dcgm_exporter:        # Ensure that gpu resources on your hosts can be used normally, otherwise this plug-in will not work properly.
         enabled: false             # Check whether the labels on the GPU hosts contain "nvidia.com/gpu.present=true" to ensure that the DCGM pod is scheduled to these nodes.
         # resources: {}

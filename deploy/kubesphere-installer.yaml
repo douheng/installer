@@ -316,7 +316,7 @@ spec:
       serviceAccountName: ks-installer
       containers:
       - name: installer
-        image: dh-installer:v1.0.0
+        image: dh-installer:v1.1.0
         imagePullPolicy: IfNotPresent
         resources:
           limits:
