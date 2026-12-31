@@ -1,10 +1,10 @@
 name: Docker Hub
 on:
   push:
-    branches: [main, 'v*']
+    branches: [main, v1.0.0, v1.1.0]
     paths-ignore: ['**/*.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   pull_request:
-    branches: [main]
+    branches: [main, v1.0.0, v1.1.0]
     paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
 
@@ -69,7 +69,7 @@ jobs:
           overwrite: true
   publish:
     needs: build
-    if: github.event_name != 'pull_request' && github.repository == 'douheng/installer' && github.ref == 'refs/heads/main' && vars.DOCKERHUB_NAMESPACE != ''
+    if: github.event_name != 'pull_request' && github.repository == 'douheng/installer' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/v1.0.0' || github.ref == 'refs/heads/v1.1.0') && vars.DOCKERHUB_NAMESPACE != ''
     runs-on: ubuntu-24.04
     environment: dockerhub
     steps:
@@ -94,10 +94,10 @@ jobs:
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
           echo "$HUB_TOKEN" | docker login -u "$HUB_USER" --password-stdin
           unset HUB_TOKEN
-          version=v1.0.0
+          version="$GITHUB_REF_NAME"
           for image in dh-installer; do
             ref="$NAMESPACE/$image:$version"
-            # Assemble both native archives locally. Only publish the version.
+            # Assemble both native archives locally. Publish only the branch name.
             list="localhost/$image:$version"
             sudo buildah manifest create "$list"
             for arch in amd64 arm64; do
