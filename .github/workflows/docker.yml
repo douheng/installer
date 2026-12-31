@@ -77,6 +77,12 @@ jobs:
         with:
           pattern: images-*
           merge-multiple: true
+      - name: Ensure Buildah is available
+        run: |
+          if ! command -v buildah >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y buildah
+          fi
       - name: Push and verify both architectures
         env:
           HUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
@@ -88,16 +94,19 @@ jobs:
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
           echo "$HUB_TOKEN" | docker login -u "$HUB_USER" --password-stdin
           unset HUB_TOKEN
-          tag=sha-${GITHUB_SHA:0:12}
+          version=v1.0.0
           for image in dh-installer; do
-            repo=$NAMESPACE/$image
+            ref="$NAMESPACE/$image:$version"
+            # Assemble both native archives locally. Only publish the version.
+            list="localhost/$image:$version"
+            sudo buildah manifest create "$list"
             for arch in amd64 arm64; do
-              docker load -i "$image-$arch.tar.gz"
-              docker tag "$image:$arch" "$repo:$tag-$arch"
-              docker push "$repo:$tag-$arch"
+              gzip -d "$image-$arch.tar.gz"
+              sudo buildah manifest add "$list" "docker-archive:$PWD/$image-$arch.tar"
+              rm "$image-$arch.tar"
             done
-            docker buildx imagetools create -t "$repo:$tag" -t "$repo:main" "$repo:$tag-amd64" "$repo:$tag-arm64"
-            for ref in "$tag" main; do
-              docker buildx imagetools inspect --raw "$repo:$ref" | jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]'
-            done
+            sudo buildah manifest push --all --authfile "$DOCKER_CONFIG/config.json" \
+              "$list" "docker://docker.io/$ref"
+            docker buildx imagetools inspect --raw "$ref" | jq -e \
+              '[.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]'
           done
